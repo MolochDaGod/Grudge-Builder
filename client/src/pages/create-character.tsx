@@ -230,9 +230,9 @@ export default function CreateCharacterPage() {
       }
 
       setCreationStep('complete');
-      // Return to home roster so the new hero is visible immediately
+      // Default: the Spawn launcher (same place Character Studio returns new heroes); an explicit returnTo still wins
       const params = new URLSearchParams(window.location.search);
-      const returnTo = params.get("returnTo") || "/home";
+      const returnTo = params.get("returnTo") || "/worlds/warlords";
       window.setTimeout(() => setLocation(returnTo), 1200);
     } catch (e: any) {
       toast({ title: "Creation Failed", description: e.message || "Could not create character.", variant: "destructive" });
