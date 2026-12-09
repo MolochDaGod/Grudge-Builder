@@ -41,7 +41,7 @@ const CLASS_EMOJI: Record<string, string> = {
 interface NavItem { label: string; path: string; icon: React.ReactNode; desc: string; accent: string }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Enter World", path: "/play", icon: <Play className="w-5 h-5" />, desc: "Join the 3D world", accent: "from-amber-500 to-amber-700" },
+  { label: "Enter World", path: "/worlds/warlords", icon: <Play className="w-5 h-5" />, desc: "Play on Spawn", accent: "from-amber-500 to-amber-700" },
   { label: "Character Sheet", path: "/character", icon: <User className="w-5 h-5" />, desc: "Full stats & equipment", accent: "from-blue-500 to-blue-700" },
   { label: "Skill Tree", path: "/skill-tree", icon: <TrendingUp className="w-5 h-5" />, desc: "Class abilities", accent: "from-purple-500 to-purple-700" },
   { label: "Arsenal", path: "/arsenal", icon: <Sword className="w-5 h-5" />, desc: "Weapons & armor", accent: "from-red-500 to-red-700" },
@@ -178,7 +178,7 @@ export default function GameCharacterPage() {
             <Button
               size="sm"
               className="bg-gradient-to-b from-amber-500 to-amber-700 text-stone-900 font-cinzel font-bold"
-              onClick={() => setLocation("/play")}
+              onClick={() => setLocation("/worlds/warlords")}
             >
               <Play className="w-4 h-4 mr-1" /> Enter World
             </Button>
@@ -322,7 +322,7 @@ export default function GameCharacterPage() {
             <motion.button
               whileHover={{ y: -2 }}
               whileTap={{ scale: 0.98 }}
-              onClick={() => setLocation("/play")}
+              onClick={() => setLocation("/worlds/warlords")}
               className={cn(
                 "w-full p-5 rounded-2xl border text-left overflow-hidden relative backdrop-blur-md transition-all",
                 "border-amber-500/40 shadow-xl shadow-amber-500/10 hover:shadow-amber-500/20"

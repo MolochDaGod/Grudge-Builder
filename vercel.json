@@ -1038,6 +1038,17 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "play.grudgewarlords.com"
+        }
+      ],
+      "destination": "https://grudgewarlords.com/worlds/warlords",
+      "permanent": false
+    },
+    {
       "source": "/heroes",
       "has": [
         {
