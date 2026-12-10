@@ -18,11 +18,11 @@
   "buildCommand": "npm run build:client",
   "outputDirectory": "client/dist",
   "devCommand": "npm run dev:client",
-  "installCommand": "npm install --legacy-peer-deps --include=dev",
-  "framework": "vite",
   "installCommand": "npm ci --ignore-scripts --include=dev",
-  "git": { "deploymentEnabled": false },
   "framework": null,
+  "git": {
+    "deploymentEnabled": false
+  },
   "build": {
     "env": {
       "NODE_VERSION": "24"
@@ -1038,6 +1038,16 @@
   ],
   "redirects": [
     {
+      "source": "/combat",
+      "destination": "https://www.spawn.co/@racalvin/grudge-warlords/play",
+      "permanent": false
+    },
+    {
+      "source": "/combat/",
+      "destination": "https://www.spawn.co/@racalvin/grudge-warlords/play",
+      "permanent": false
+    },
+    {
       "source": "/heroes",
       "has": [
         {
@@ -1145,17 +1155,6 @@
         }
       ],
       "destination": "https://grudgewarlords.com/",
-      "permanent": false
-    },
-    {
-      "source": "/combat",
-      "has": [
-        {
-          "type": "host",
-          "value": "client.grudge-studio.com"
-        }
-      ],
-      "destination": "https://grudgewarlords.com/combat",
       "permanent": false
     },
     {
