@@ -539,3 +539,8 @@ Steam app **2707990** — see [docs/STEAM.md](docs/STEAM.md). Web fleet is the d
 ---
 
 *Last honesty pass: 2026-07-12 (identity SSOT + fleet 2.8 / craft 5.7). Re-probe with `npm run probe:truth:direct` before major releases.*
+
+
+## Type checking & changelog
+
+`npm run check` runs `tsc` (not part of `npm run build`, which is `tsx script/build.ts`: Vite client + esbuild server). There are known remaining type errors that are being burned down in focused PRs. See [CHANGELOG.md](./CHANGELOG.md).

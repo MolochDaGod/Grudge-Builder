@@ -29,6 +29,8 @@ export type StatusStackRule = 'refresh' | 'stack' | 'ignore' | 'stronger';
 export interface StatusEffectDef {
   id: string;
   name: string;
+  /** Optional short UI label (falls back to name where used). */
+  label?: string;
   polarity: StatusPolarity;
   category: StatusCategory;
   description: string;
