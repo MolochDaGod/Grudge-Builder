@@ -56,6 +56,18 @@ const results = await Promise.allSettled(checks.map(async ([path, kind]) => {
     }
     throw new Error(`${path}: expected redirect to Spawn, got HTTP ${response.status}`);
   }
+  // Alias hosts (e.g. client.grudge-studio.com) may 3xx their root to the canonical
+  // Warlords origin on purpose. Accept that only when the target is another allowed host.
+  if (kind === 'html' && [301, 302, 307, 308].includes(response.status)) {
+    const loc = response.headers.get('location') || '';
+    let target = null;
+    try { target = new URL(loc, origin.origin); } catch { target = null; }
+    if (target && target.protocol === 'https:' && target.hostname !== origin.hostname &&
+        allowedCanonicalHosts.has(target.hostname)) {
+      console.log(`PASS ${path} → ${target.href} (canonical host redirect)`);
+      return;
+    }
+  }
   if (response.status !== 200) throw new Error(`${path}: HTTP ${response.status}`);
   const mime = response.headers.get('content-type') || '';
   if (!mime.includes(['json', 'release'].includes(kind) ? 'application/json' : 'text/html')) {
