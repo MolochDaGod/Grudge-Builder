@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, RotateCcw, Swords } from 'lucide-react';
 import Layout from '@/components/Layout';
-import { CLASS_SKILL_TREES, SPECIAL_ITEM_SKILL_TREES, Skill, SkillTier, CLASS_TO_ID, getSkillDisplay } from '@/lib/skillTreeData';
+import { CLASS_SKILL_TREES, SPECIAL_ITEM_SKILL_TREES, Skill, SkillTier, CLASS_TO_ID, getSkillDisplay, type WeaponSkillTree } from '@/lib/skillTreeData';
 import { CharacterManager, Character } from '@/lib/characterManager';
 import { WeaponSelectionPanel } from '@/components/WeaponSelectionPanel';
 import { WeaponSkillTreeNew } from '@/components/WeaponSkillTreeNew';
@@ -88,7 +88,7 @@ export default function SkillTreePage() {
   const [selectedSpecialForm, setSelectedSpecialForm] = useState<string | null>(null);
 
   // Hotbar loadout for 5 slots - production game flow like uMMORPG
-  const [actionBar, setActionBar] = useState<Record<number, string>>({1: null, 2: null, 3: null, 4: null, 5: null});
+  const [actionBar, setActionBar] = useState<Record<number, string | null>>({1: null, 2: null, 3: null, 4: null, 5: null});
   const [selectedSkillForAssign, setSelectedSkillForAssign] = useState<Skill | null>(null);
 
   // Keyboard support for switching Grimoire forms with Shift+F1/F2/F3 (as specified)
@@ -234,7 +234,7 @@ export default function SkillTreePage() {
   const totalCombatSkills = weaponTypeMeta.reduce((n, t) => n + t.skillCount, 0);
   const totalNamedWeapons = weaponTypeMeta.reduce((n, t) => n + t.weaponCount, 0);
 
-  let currentTree = showSpecialItem && specialItemKey && SPECIAL_ITEM_SKILL_TREES[activeClass] && SPECIAL_ITEM_SKILL_TREES[activeClass][specialItemKey]
+  let currentTree: WeaponSkillTree | undefined = showSpecialItem && specialItemKey && SPECIAL_ITEM_SKILL_TREES[activeClass] && SPECIAL_ITEM_SKILL_TREES[activeClass][specialItemKey]
     ? SPECIAL_ITEM_SKILL_TREES[activeClass][specialItemKey]
     : CLASS_SKILL_TREES[activeClass];
 
@@ -519,8 +519,8 @@ export default function SkillTreePage() {
           {showSpecialItem && specialItemKey === 'grimoire' && SPECIAL_ITEM_SKILL_TREES[activeClass]?.grimoire?.hasSubtrees && (
             <div className="mb-4 flex gap-2 justify-center">
               <div className="text-xs text-slate-400 self-center mr-2">Forms (Shift+F1/F2/F3 in game):</div>
-              {Object.keys(SPECIAL_ITEM_SKILL_TREES[activeClass].grimoire.subtrees).map((formKey, idx) => {
-                const form = SPECIAL_ITEM_SKILL_TREES[activeClass].grimoire.subtrees[formKey];
+              {Object.keys(SPECIAL_ITEM_SKILL_TREES[activeClass].grimoire.subtrees!).map((formKey, idx) => {
+                const form = SPECIAL_ITEM_SKILL_TREES[activeClass].grimoire.subtrees![formKey];
                 return (
                   <button
                     key={formKey}
