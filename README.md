@@ -64,7 +64,7 @@ Player data is **Railway Postgres only**.
 | First voyage | `/leviathan-cinema` | Leviathan attack → ship destroy |
 | Tutorial | `/tutorial?map=pirate-islands` | Solo Colyseus · **once per account** |
 | Faction lobby | `/island-3d?mode=lobby&map=pirate-islands` | After raft / commander |
-| Home island | `/home-island` | After tutorial · **no L20 gate** |
+| Home island | **Spawn** (see below) · apex `/home-island` 302 | Live world · **no L20 gate** |
 | Island claim | `/island-reveal` | Claim pipeline (not a second 3D airship) |
 | World map | `/world-map` | 9 sectors |
 | Open world | `/play?sector=haven_shore&mode=zone&…` | Shared MMO sector rooms |
@@ -78,6 +78,7 @@ Player data is **Railway Postgres only**.
 | Domains (`*.grudge.studio` = clients) | [docs/GRUDGE_STUDIO_ERA_DOMAINS_SSOT.md](docs/GRUDGE_STUDIO_ERA_DOMAINS_SSOT.md) · [docs/WARLORDS_DOMAIN_SSOT.md](docs/WARLORDS_DOMAIN_SSOT.md) |
 | Eras / 4 characters | [docs/CHARACTER_ERAS.md](docs/CHARACTER_ERAS.md) |
 | Survival anims (`_anim_packs` → CDN) | [docs/WARLORDS_SURVIVAL_ANIM_SSOT.md](docs/WARLORDS_SURVIVAL_ANIM_SSOT.md) · `bip001DrcAnims.ts` |
+| Home island → Spawn | `shared/fleet/spawnWarlords.ts` · [docs/GAME_FLOW_SSOT.md](docs/GAME_FLOW_SSOT.md) |
 | Onboarding (tutorial once, no L20 gate) | `shared/definitions/warlordsProductionFlow.ts` |
 | End Game mission | `shared/definitions/endGameMission.ts` |
 | Game clock / tides | `shared/definitions/gameClock.ts` |
@@ -138,10 +139,34 @@ Wipe **grudachain** account characters → seed **27** production **NPC heroes**
 **Publish map from Forge:** `POST /api/production/map/publish` (token `PRODUCTION_PUBLISH_TOKEN`) · Forge **🚀 Publish**  
 **Pirate mesh GLB:** `https://assets.grudge-studio.com/models/lobby/pirate-islands/scene.glb`
 
+### Home island → Spawn (live play)
+
+The owner's home island is the published **Spawn** world (engine 6), not the in-site Island3D page.
+
+| | |
+|--|--|
+| **Live URL** | [https://www.spawn.co/@racalvin/grudge-warlords](https://www.spawn.co/@racalvin/grudge-warlords) |
+| **SSOT constant** | `shared/fleet/spawnWarlords.ts` → `SPAWN_WARLORDS_WORLD_URL` |
+| **Redirects (302)** | `/home-island`, `/home-island/` · `home.grudgewarlords.com/` · legacy `client.grudge-studio.com/home-island` (`vercel.json`) |
+| **SPA fallback** | `client/src/pages/home-island.tsx` client-redirects if navigated without a full page load |
+
+Git-triggered Vercel deploys are **disabled** (`vercel.json` → `git.deploymentEnabled: false`). Merging to `main` alone does **not** ship the redirect — run a production client deploy from a clean `main` worktree:
+
+```bash
+npm run deploy:client
+# = node scripts/vercel-prod-guard.mjs && npx vercel deploy --prod --yes
+```
+
+Confirm: `curl -sI https://grudgewarlords.com/home-island` → **302** with `Location` containing `spawn.co/@racalvin/grudge-warlords`.
+
 ### Deploy this SPA
 
 ```bash
 # Client (Vercel → grudge.studio / grudgewarlords.com / client.grudge-studio.com)
+# Prefer the guarded script (refuses dirty / non-main trees):
+npm run deploy:client
+
+# Or manual:
 cd grudge-builder
 npm run map:build-gmap          # refresh production gmap JSON
 npx vercel --prod --yes

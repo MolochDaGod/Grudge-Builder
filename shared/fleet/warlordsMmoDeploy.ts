@@ -8,8 +8,13 @@
  *   island defence       → IslandDefenceDirector
  *   icons / skills / panel → info.grudge-studio.com + /main-panel/
  *
+ * Home island live play → Spawn published world (SPAWN_WARLORDS_WORLD_URL).
+ * Apex /home-island 302s there; same-origin path kept for redirect + probes.
+ *
  * Not this host: water.*, open.*, warlord-genesis, blox, Forge editor, grudox.
  */
+
+import { SPAWN_WARLORDS_WORLD_URL } from "./spawnWarlords";
 
 export const WARLORDS_MMO_HOST = "https://grudgewarlords.com" as const;
 export const WARLORDS_MMO_CONTRACT = "1.0.0" as const;
@@ -22,15 +27,17 @@ export const CHARACTER_HEIGHT_M = 2;
 export const BUILDING_HEIGHT_M = 4;
 export const HOME_ISLAND_DIAMETER_M = 1024;
 
-/** Same-origin play routes on this git. */
+/** Play routes — home island is the published Spawn world; others same-origin. */
 export const WARLORDS_MMO_ROUTES = {
-  homeIsland: "/home-island",
+  homeIsland: SPAWN_WARLORDS_WORLD_URL,
+  /** Apex path that 302s to Spawn (vercel.json). */
+  homeIslandRedirectPath: "/home-island",
   play: "/play?sector=haven_shore&mode=zone&worldSeed=grudge-world-1&city=haven_port",
   ocean: "/ocean?worldSeed=grudge-world-1",
   worldMap: "/world-map",
   mainPanel: "/main-panel/?era=warlords&embed=1",
   weaponSkills: "/weapon-skills",
-  rtsBuild: "/home-island",
+  rtsBuild: SPAWN_WARLORDS_WORLD_URL,
   lobby: "/island-3d?mode=lobby&map=pirate-islands",
 } as const;
 

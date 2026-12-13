@@ -9,6 +9,10 @@
  */
 import { FLEET_URLS } from "./manifest";
 import { warlordsPlayUrl } from "./warlordsDomains";
+import {
+  SPAWN_WARLORDS_WORLD_URL,
+  spawnWarlordsWorldUrl,
+} from "./spawnWarlords";
 
 /** External fleet origins that accept ?sso_token= from navigateToGame(). */
 export const FLEET_GAME_ORIGINS = {
@@ -41,8 +45,14 @@ export const FLEET_GAME_ORIGINS = {
 
 // ── Three.js deploy path (ONE TRUTH entry URLs) ─────────────────────────────
 
-/** Personal 1024m home island — Island3DEngine home-island mode */
+/**
+ * Same-origin path that 302s to Spawn (vercel.json).
+ * Prefer SPAWN_WARLORDS_WORLD_URL / threeHomeIslandUrl() for player destinations.
+ */
 export const THREE_HOME_ISLAND_PATH = "/home-island" as const;
+
+/** Live home island = published Spawn world (engine 6). */
+export const THREE_HOME_ISLAND_URL = SPAWN_WARLORDS_WORLD_URL;
 
 /** Unity-style world map hub — 9 sectors + 6 race capitals + sail */
 export const THREE_WORLD_MAP_PATH = "/world-map" as const;
@@ -74,14 +84,13 @@ export function threeHomeIslandUrl(opts?: {
   characterId?: string;
   islandId?: string;
   absolute?: boolean;
+  from?: string;
 }): string {
-  if (opts?.absolute || opts?.characterId || opts?.islandId) {
-    return warlordsPlayUrl(THREE_HOME_ISLAND_PATH, {
-      characterId: opts?.characterId,
-      islandId: opts?.islandId,
-    });
-  }
-  return THREE_HOME_ISLAND_PATH;
+  return spawnWarlordsWorldUrl({
+    characterId: opts?.characterId,
+    islandId: opts?.islandId,
+    from: opts?.from,
+  });
 }
 
 export function threeOpenWorldUrl(opts?: {
@@ -183,10 +192,10 @@ export const PRODUCTION_DEPLOYMENT_PATH: GameDeployment[] = [
   {
     id: "homeisland",
     title: "Home Island 3D",
-    subtitle: "After tutorial · account island · visitors",
+    subtitle: "After tutorial · Spawn live world",
     description:
-      "Personal 1024m island after the first voyage. No level-20 gate. Colyseus home_island keyed by account.",
-    url: "/home-island",
+      "Owner's live Grudge Warlords world on Spawn (engine 6). Apex /home-island 302s here.",
+    url: THREE_HOME_ISLAND_URL,
     icon: "leaf",
     tier: "core",
     badge: "Base",
@@ -549,7 +558,7 @@ export function deploymentUrl(
       worldSeed: options?.worldSeed,
     });
   }
-  if (id === "homeisland") return THREE_HOME_ISLAND_PATH;
+  if (id === "homeisland") return THREE_HOME_ISLAND_URL;
   if (id === "worldmap") return THREE_WORLD_MAP_PATH;
   if (id === "ocean" && options?.worldSeed) {
     return `/ocean?worldSeed=${encodeURIComponent(options.worldSeed)}`;
@@ -559,7 +568,7 @@ export function deploymentUrl(
 
 /** Default destination after “Play Now” when the player already has a hero. */
 export function threePlayNowPath(): string {
-  return THREE_HOME_ISLAND_PATH;
+  return THREE_HOME_ISLAND_URL;
 }
 
 // ── Warlords /home production surface (ONLY these actions) ─────────────────
@@ -785,10 +794,10 @@ export const WARLORDS_HOME_ACTIONS = [
   {
     id: "home-island",
     title: "Home Island",
-    subtitle: "Personal 1024 m seed",
+    subtitle: "Spawn · live world",
     description:
-      "Your Three.js home island — granted after tutorial + raft (not level 20). Skips tutorial forever once claimed.",
-    url: THREE_HOME_ISLAND_PATH,
+      "Your live Grudge Warlords world on Spawn — published @racalvin/grudge-warlords (engine 6).",
+    url: THREE_HOME_ISLAND_URL,
     icon: "globe" as const,
   },
   {

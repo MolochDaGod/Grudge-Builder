@@ -12,6 +12,8 @@ import { getStateCallbacks } from '@colyseus/sdk';
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation } from 'wouter';
+import { threeHomeIslandUrl } from '@shared/fleet';
+import { navigateToGame } from '@/lib/gameNav';
 import { Client, Room } from '@colyseus/sdk';
 import * as THREE from 'three';
 import { Island3DEngine, type Island3DEngineConfig } from '@/island3d/engine/Island3DEngine';
@@ -113,7 +115,14 @@ export default function TutorialPage() {
         const status = await response.json();
         if (controller.signal.aborted || !status.homeIsland) return;
         markTutorialComplete();
-        setLocation('/home-island' + window.location.search);
+        const q = new URLSearchParams(window.location.search);
+        navigateToGame(
+          threeHomeIslandUrl({
+            characterId: q.get('characterId') || undefined,
+            from: q.get('from') || 'tutorial',
+          }),
+          setLocation,
+        );
       }).catch(() => {});
     return () => controller.abort();
   }, [isAuthenticated, setLocation]);

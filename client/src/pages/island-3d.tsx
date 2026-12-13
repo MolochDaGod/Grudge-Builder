@@ -20,6 +20,7 @@
  */
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLocation } from 'wouter';
+import { SPAWN_WARLORDS_WORLD_URL } from '@shared/fleet';
 import { Island3DRenderer } from '@/island3d/render/Island3DRenderer';
 import type { Island3DMode, Island3DEngine } from '@/island3d/engine/Island3DEngine';
 import { LOBBY_MAPS } from '@/island3d/engine/LobbyIslandLoader';
@@ -774,9 +775,9 @@ function Island3DPlayPage() {
         )}
 
         <a
-          href="/home-island"
+          href={SPAWN_WARLORDS_WORLD_URL}
           className="text-xs text-slate-500 hover:text-emerald-400 underline hidden sm:inline"
-          title="Your signed-in home island"
+          title="Your live home island on Spawn"
         >
           My island
         </a>

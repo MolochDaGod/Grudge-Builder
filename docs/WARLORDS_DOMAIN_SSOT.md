@@ -22,7 +22,7 @@ Full matrix: [GRUDGE_STUDIO_ERA_DOMAINS_SSOT.md](./GRUDGE_STUDIO_ERA_DOMAINS_SSO
 | **`play.grudgewarlords.com`** | **Canonical game client** host (same SPA) | 🔧 Wire DNS → Vercel |
 | **`client.grudgewarlords.com`** | Alias of play | 🔧 Wire DNS |
 | **`airship.grudgewarlords.com`** | Pretty host → `/airship` | 🔧 Wire + optional 301 |
-| **`home.grudgewarlords.com`** | Pretty host → `/home-island` | 🔧 Wire + optional 301 |
+| **`home.grudgewarlords.com`** | Pretty host → Spawn live world | ✅ Apex `/` 302 → Spawn |
 | **`map.grudgewarlords.com`** | Pretty host → `/world-map` | 🔧 Wire + optional 301 |
 | **`scenes.grudgewarlords.com`** | Pretty host → `/island-3d` (cinema / scene plate) | 🔧 Wire + optional 301 |
 | **`grudgewarlords.com/craft/`** | **Craft suite** (recipes, bag, item DB) | ✅ Live |
@@ -34,7 +34,7 @@ Full matrix: [GRUDGE_STUDIO_ERA_DOMAINS_SSOT.md](./GRUDGE_STUDIO_ERA_DOMAINS_SSO
 | Path | Loop |
 |------|------|
 | `/airship` | Foundry handoff cinema |
-| `/home-island` | Personal base |
+| `/home-island` | **302 → Spawn** live world (`https://www.spawn.co/@racalvin/grudge-warlords`) — SSOT `shared/fleet/spawnWarlords.ts` |
 | `/world-map` | 9-sector overview |
 | `/play?mode=zone&sector=…` | Open world |
 | `/tutorial` | Optional shipwreck |

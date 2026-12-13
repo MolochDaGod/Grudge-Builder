@@ -5,12 +5,17 @@
  *   1. Opening intro video (game lore)
  *   2. First character creation (Foundry / GCS · grudge6)
  *   3. Shipwreck tutorial island (required once per account)
- *   4. After tutorial: airship handoff → home island
+ *   4. After tutorial: airship handoff → home island (Spawn live world)
  *   5. World map / open world
  *   6. Later characters: Foundry → airship → home island (skip tutorial)
  *
  * Ops / zone testing: https://info.grudge-studio.com/WORLD_MAP.html
  */
+
+import {
+  SPAWN_WARLORDS_WORLD_URL,
+  spawnWarlordsWorldUrl,
+} from '../fleet/spawnWarlords';
 
 /** Home island is available after tutorial (or once claimed). Legacy import name kept. */
 export const WARLORDS_HOME_ISLAND_MIN_LEVEL = 1 as const;
@@ -109,10 +114,10 @@ export const WARLORDS_PRODUCTION_FLOW: WarlordsFlowStep[] = [
     id: 'home_island',
     order: 50,
     title: 'Home Island',
-    subtitle: 'After tutorial · 3D personal base',
+    subtitle: 'After tutorial · Spawn live world',
     description:
-      'Personal Three.js home island with terrain, harvest, and build. Unlocked after the first tutorial (no level-20 gate).',
-    path: '/home-island',
+      'Owner live Grudge Warlords world on Spawn (engine 6). Apex /home-island 302s to the published world.',
+    path: SPAWN_WARLORDS_WORLD_URL,
     minLevel: 0,
     requiresAuth: true,
     requiresCharacter: true,
@@ -292,15 +297,17 @@ export function warlordsStepUrl(
   stepId: WarlordsFlowStepId,
   opts?: { characterId?: string; force?: boolean },
 ): string {
+  if (stepId === 'home_island') {
+    return spawnWarlordsWorldUrl({
+      characterId: opts?.characterId,
+      unlock: opts?.force ? '1' : undefined,
+    });
+  }
   const step = WARLORDS_FLOW_BY_ID[stepId];
-  let path = step?.path ?? '/home-island';
+  let path = step?.path ?? SPAWN_WARLORDS_WORLD_URL;
   if (opts?.characterId) {
     const sep = path.includes('?') ? '&' : '?';
     path = `${path}${sep}characterId=${encodeURIComponent(opts.characterId)}`;
-  }
-  if (opts?.force && stepId === 'home_island') {
-    const sep = path.includes('?') ? '&' : '?';
-    path = `${path}${sep}unlock=1`;
   }
   return path;
 }
@@ -336,7 +343,12 @@ export function airshipForwardRelativePath(
     from: String(from || 'gcs'),
   });
   if (tutorialComplete) {
-    return `/home-island?${q.toString()}`;
+    // Absolute Spawn world URL (callers that only accept relative still hit
+    // /home-island via vercel 302 if they rewrite; prefer absolute).
+    return spawnWarlordsWorldUrl({
+      characterId,
+      from: String(from || 'gcs'),
+    });
   }
   return `/leviathan-cinema?${q.toString()}`;
 }
@@ -362,5 +374,5 @@ export function tutorialShipwreckWashupPath(
 export const AFTER_TUTORIAL_PATH =
   '/island-3d?mode=lobby&map=pirate-islands&from=tutorial&focus=faction' as const;
 
-export const HOME_ISLAND_UNLOCK_PATH = '/home-island' as const;
-export const HOME_ISLAND_PLAY_PATH = '/home-island' as const;
+export const HOME_ISLAND_UNLOCK_PATH = SPAWN_WARLORDS_WORLD_URL;
+export const HOME_ISLAND_PLAY_PATH = SPAWN_WARLORDS_WORLD_URL;
