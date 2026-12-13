@@ -21,6 +21,8 @@ import { HOME_ISLAND_LORE } from '@/lib/islandLore';
 import { captureIslandTopDown } from '@/island3d/render/IslandTopDownCapture';
 import { openStudioEditorForHomeIsland } from '@/lib/studioEditorBridge';
 import { STUDIO_EDITOR_URL } from '@/lib/grudgeConfig';
+import { threeHomeIslandUrl } from '@shared/fleet';
+import { navigateToGame } from '@/lib/gameNav';
 
 type Phase = 'lore' | 'generating' | 'studio' | 'preview' | 'committing' | 'launch';
 
@@ -162,8 +164,13 @@ export default function IslandRevealPage() {
 
   const enter3D = () => {
     // Home island is available immediately after first character (no level gate)
-    setLocation(
-      `/home-island?characterId=${encodeURIComponent(characterId!)}&islandId=${encodeURIComponent(island!.id)}&from=island-reveal`,
+    navigateToGame(
+      threeHomeIslandUrl({
+        characterId: characterId!,
+        islandId: island!.id,
+        from: 'island-reveal',
+      }),
+      setLocation,
     );
   };
   const enter2D = () => setLocation(`/island?characterId=${encodeURIComponent(characterId!)}&islandId=${encodeURIComponent(island!.id)}`);

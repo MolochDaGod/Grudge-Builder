@@ -6,8 +6,9 @@
  * auth token as ?sso_token=...&grudge_id=... so the destination app picks
  * it up via its standard SSO token handler.
  *
- * For same-origin routes (e.g. /character, /home-island) we use normal
+ * For same-origin routes (e.g. /character, /world-map) we use normal
  * wouter navigation — no token passing needed.
+ * Home island is the published Spawn world (absolute URL).
  */
 
 import { getToken, getCurrentUser } from "./grudgeBackend";

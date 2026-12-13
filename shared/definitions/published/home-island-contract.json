@@ -1,7 +1,7 @@
 {
   "version": "1.3.0",
   "generated": "2026-07-09T06:00:00.000Z",
-  "description": "Home island seed + scale contract — Driftwood Bay & Ironfang Spire size foundations, organized realistic nature, Railway SSOT, R2 glTF, 2m character",
+  "description": "Home island seed + scale contract — Driftwood Bay & Ironfang Spire size foundations, organized realistic nature, Railway SSOT, R2 glTF, 2m character. Live play is the published Spawn world.",
   "authority": {
     "seedContract": "GrudgeBuilder/shared/definitions/homeIslandSeed.ts",
     "specCatalog": "GrudgeBuilder/shared/definitions/homeIslandSpec.ts",
@@ -16,7 +16,10 @@
     "studioEditorAlias": "https://studio.grudge-studio.com/editor",
     "clientBridge": "GrudgeBuilder/client/src/lib/studioEditorBridge.ts",
     "binaryAssets": "assets.grudge-studio.com R2 (grudge-assets)",
-    "objectStoreCatalog": "info.grudge-studio.com/api/v1/home-island-contract.json"
+    "objectStoreCatalog": "info.grudge-studio.com/api/v1/home-island-contract.json",
+    "livePlay": "https://www.spawn.co/@racalvin/grudge-warlords",
+    "livePlaySsot": "GrudgeBuilder/shared/fleet/spawnWarlords.ts",
+    "apexRedirect": "grudgewarlords.com/home-island → 302 Spawn worldUrl (vercel.json)"
   },
   "scale": {
     "warlords3dWorldSizeM": 1024,

@@ -1038,6 +1038,27 @@
   ],
   "redirects": [
     {
+      "source": "/home-island",
+      "destination": "https://www.spawn.co/@racalvin/grudge-warlords",
+      "permanent": false
+    },
+    {
+      "source": "/home-island/",
+      "destination": "https://www.spawn.co/@racalvin/grudge-warlords",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "home.grudgewarlords.com"
+        }
+      ],
+      "destination": "https://www.spawn.co/@racalvin/grudge-warlords",
+      "permanent": false
+    },
+    {
       "source": "/combat",
       "destination": "https://www.spawn.co/@racalvin/grudge-warlords/play",
       "permanent": false
@@ -1176,7 +1197,7 @@
           "value": "client.grudge-studio.com"
         }
       ],
-      "destination": "https://grudgewarlords.com/home-island",
+      "destination": "https://www.spawn.co/@racalvin/grudge-warlords",
       "permanent": false
     },
     {

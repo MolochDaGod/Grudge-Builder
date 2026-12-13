@@ -4,6 +4,8 @@
  * Community: https://steamcommunity.com/app/2707990
  */
 
+import { SPAWN_WARLORDS_WORLD_URL } from "./spawnWarlords";
+
 /** Canonical Steam Application ID (Grudge). */
 export const STEAM_APP_ID = 2707990 as const;
 
@@ -37,7 +39,7 @@ export const STEAM_FLEET_NOTES = {
   islandWorldSizeM: 1024,
   homeIslandFoundations: ["driftwood_bay", "ironfang_spire"] as const,
   openWorldDefault: "/play?sector=haven_shore&mode=zone&worldSeed=grudge-world-1",
-  homeIslandDefault: "/home-island",
+  homeIslandDefault: SPAWN_WARLORDS_WORLD_URL,
   auth: "https://id.grudge-studio.com",
   gameApi: "https://grudge-api-production-0d46.up.railway.app",
 } as const;

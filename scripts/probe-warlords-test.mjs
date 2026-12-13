@@ -25,7 +25,7 @@ const checks = [
   ['/deployments', 'html'],
   ['/release.json', 'release'],
   ['/tutorial', 'html'],
-  ['/home-island', 'html'],
+  ['/home-island', 'redirect-spawn'],
   ['/world-map', 'html'],
   ['/play?sector=haven_shore&mode=zone&city=haven_port', 'html'],
   ['/lore', 'lore'],
@@ -38,6 +38,17 @@ const results = await Promise.allSettled(checks.map(async ([path, kind]) => {
   });
   if (kind === 'release' && response.status === 404 && process.env.PROBE_EXPECT_RELEASE === 'false') {
     console.log(`SKIP ${path} (previous alias has no release file yet)`);
+    return;
+  }
+  if (kind === 'redirect-spawn') {
+    if (![301, 302, 307, 308].includes(response.status)) {
+      throw new Error(`${path}: expected redirect, got HTTP ${response.status}`);
+    }
+    const loc = response.headers.get('location') || '';
+    if (!loc.includes('spawn.co/@racalvin/grudge-warlords')) {
+      throw new Error(`${path}: expected Spawn world Location, got ${loc}`);
+    }
+    console.log(`PASS ${path} → ${loc}`);
     return;
   }
   if (response.status !== 200) throw new Error(`${path}: HTTP ${response.status}`);

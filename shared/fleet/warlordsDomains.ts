@@ -3,11 +3,14 @@
  *
  * Target play: warlords.grudge.studio (4 characters on airship).
  * Live today: grudgewarlords.com until DNS cutover.
+ * Home island live play: Spawn world @racalvin/grudge-warlords (see spawnWarlords.ts).
  * Nexus: nexus.grudge.studio/heroes (interim client.grudge-studio.com/heroes).
  * Account hub: grudge.studio · Platform: *.grudge-studio.com (id, assets, foundry).
  *
  * @see docs/GAME_FLOW_SSOT.md · docs/WARLORDS_DOMAIN_SSOT.md · docs/GRUDGE_STUDIO_ERA_DOMAINS_SSOT.md
  */
+
+import { spawnWarlordsWorldUrl } from "./spawnWarlords";
 
 /** Live apex SPA today (alias until warlords.grudge.studio DNS). */
 export const WARLORDS_APEX = "https://grudgewarlords.com" as const;
@@ -53,8 +56,9 @@ export const WARLORDS_SUBDOMAINS = {
   play: WARLORDS_PLAY_URL,
   /** Alias of play (optional) */
   client: "https://client.grudgewarlords.com",
-  /** Pretty path hosts → /airship, /home-island, /world-map, /island-3d */
+  /** Pretty path hosts → /airship, Spawn home world, /world-map, /island-3d */
   airship: "https://airship.grudgewarlords.com",
+  /** 302 → SPAWN_WARLORDS_WORLD_URL (vercel.json) */
   home: "https://home.grudgewarlords.com",
   map: "https://map.grudgewarlords.com",
   scenes: "https://scenes.grudgewarlords.com",
@@ -180,9 +184,9 @@ export function warlordsFoundryUrl(opts?: {
   return u.toString();
 }
 
-/** Default return after Foundry create → Warlords play home island. */
+/** Default return after Foundry create → Spawn live Warlords world (home island). */
 export function warlordsDefaultReturnTo(characterId?: string): string {
-  return warlordsPlayUrl("/home-island", {
+  return spawnWarlordsWorldUrl({
     characterId: characterId || undefined,
     from: "gcs",
   });

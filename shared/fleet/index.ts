@@ -70,6 +70,14 @@ export {
   type WarlordsSubdomainKey,
 } from "./warlordsDomains";
 
+/** Live Grudge Warlords on Spawn (engine 6) — home-island / combat destinations */
+export {
+  SPAWN_WARLORDS,
+  SPAWN_WARLORDS_WORLD_URL,
+  SPAWN_WARLORDS_PLAY_URL,
+  spawnWarlordsWorldUrl,
+} from "./spawnWarlords";
+
 export {
   STEAM_APP_ID,
   STEAM_DEPOT_WINDOWS,
@@ -103,6 +111,7 @@ export {
   threeOpenWorldUrl,
   threePlayNowPath,
   THREE_HOME_ISLAND_PATH,
+  THREE_HOME_ISLAND_URL,
   THREE_WORLD_MAP_PATH,
   THREE_OPEN_WORLD_PATH,
   THREE_EMBER_SPIRE_PATH,

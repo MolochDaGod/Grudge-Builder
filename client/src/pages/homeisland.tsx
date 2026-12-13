@@ -86,7 +86,12 @@ export default function HomeIslandEntryPage() {
         } else {
           setPhase('redirect');
           if (islandExists) markHomeIslandClaimed();
-          setLocation(endGameAfterCinematicPath(islandExists, id));
+          const dest = endGameAfterCinematicPath(islandExists, id);
+          if (/^https?:\/\//i.test(dest)) {
+            window.location.replace(dest);
+          } else {
+            setLocation(dest);
+          }
         }
       } catch {
         if (!cancelled) setError('Could not load character');
@@ -98,10 +103,21 @@ export default function HomeIslandEntryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setLocation]);
 
+  const goDest = useCallback(
+    (dest: string) => {
+      if (/^https?:\/\//i.test(dest)) {
+        window.location.replace(dest);
+        return;
+      }
+      setLocation(dest);
+    },
+    [setLocation],
+  );
+
   const onComplete = useCallback(() => {
     if (!characterId) return;
-    setLocation(endGameAfterCinematicPath(hasIsland, characterId));
-  }, [characterId, hasIsland, setLocation]);
+    goDest(endGameAfterCinematicPath(hasIsland, characterId));
+  }, [characterId, hasIsland, goDest]);
 
   if (error) {
     return (

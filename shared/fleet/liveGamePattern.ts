@@ -9,7 +9,7 @@
  */
 import { FLEET_URLS } from "./manifest";
 import {
-  THREE_HOME_ISLAND_PATH,
+  THREE_HOME_ISLAND_URL,
   THREE_OPEN_WORLD_PATH,
   THREE_WORLD_MAP_PATH,
   threeOpenWorldUrl,
@@ -35,7 +35,7 @@ export const PRODUCTION_ONSET_PATTERN = {
         city: "runeforge_hold",
       }),
     },
-    { id: "home_island", path: THREE_HOME_ISLAND_PATH },
+    { id: "home_island", path: THREE_HOME_ISLAND_URL },
   ],
   sources: {
     assetsCdn: FLEET_URLS.assets,

@@ -8,13 +8,16 @@
  *   1. Talk to race captain on faction island
  *   2. Accept mission "End Game"
  *   3. Optional abandon-ship intro
- *   4. Continue on /home-island (already unlocked)
+ *   4. Continue on Spawn live world (home island)
  *
- * Production home island URL:
- *   https://client.grudge-studio.com/home-island
+ * Production home island URL: SPAWN_WARLORDS_WORLD_URL
  */
 
 import { WARLORDS_HOME_ISLAND_MIN_LEVEL } from './warlordsProductionFlow';
+import {
+  SPAWN_WARLORDS_WORLD_URL,
+  spawnWarlordsWorldUrl,
+} from '../fleet/spawnWarlords';
 
 export const END_GAME_MISSION_ID = 'mission_end_game' as const;
 export const END_GAME_MISSION_TITLE = 'End Game' as const;
@@ -85,9 +88,10 @@ export const END_GAME_MISSION: EndGameMissionDef = {
   giverDialogueSetId: 'end_game_captain',
   introVariant: 'abandon_ship_home_island',
   destinations: {
+    /** Apex path that 302s to Spawn */
     homeIslandPath: '/home-island',
-    /** Prefer Warlords product zone; client.* remains a legacy alias */
-    homeIslandUrl: 'https://grudgewarlords.com/home-island',
+    /** Live play — published Spawn world */
+    homeIslandUrl: SPAWN_WARLORDS_WORLD_URL,
     islandRevealPath: '/island-reveal?from=end-game',
   },
   steps: [
@@ -151,9 +155,13 @@ export function endGameCinematicUrl(opts?: {
 }
 
 export function endGameAfterCinematicPath(hasIsland: boolean, characterId?: string): string {
-  const base = hasIsland
-    ? `/home-island?from=end-game`
-    : END_GAME_MISSION.destinations.islandRevealPath;
+  if (hasIsland) {
+    return spawnWarlordsWorldUrl({
+      from: 'end-game',
+      characterId: characterId || undefined,
+    });
+  }
+  const base = END_GAME_MISSION.destinations.islandRevealPath;
   if (!characterId) return base;
   const sep = base.includes('?') ? '&' : '?';
   return `${base}${sep}characterId=${encodeURIComponent(characterId)}`;

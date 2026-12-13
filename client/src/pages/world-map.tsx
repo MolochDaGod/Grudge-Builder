@@ -39,7 +39,11 @@ import {
 } from '@/lib/worldMapSystem';
 import { SectorImageryRenderer } from '@/lib/sectorImageryRenderer';
 import { RACE_CITIES, raceCityPlayUrl, type RaceCity } from '@shared/definitions/raceCities';
-import { THREE_HOME_ISLAND_PATH, THREE_OPEN_WORLD_PATH } from '@shared/fleet';
+import {
+  THREE_HOME_ISLAND_URL,
+  THREE_OPEN_WORLD_PATH,
+} from '@shared/fleet';
+import { navigateToGame } from '@/lib/gameNav';
 import CompleteWorldMap from '@/components/CompleteWorldMap';
 
 type MapViewMode = 'complete' | 'tile';
@@ -728,7 +732,7 @@ export default function WorldMapPage() {
                 size="sm"
                 variant="outline"
                 className="flex-1 h-7 text-[10px] border-slate-600"
-                onClick={() => navigate(THREE_HOME_ISLAND_PATH)}
+                onClick={() => navigateToGame(THREE_HOME_ISLAND_URL, navigate)}
               >
                 Home Island
               </Button>
