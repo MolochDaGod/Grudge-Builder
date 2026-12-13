@@ -41,15 +41,20 @@ const results = await Promise.allSettled(checks.map(async ([path, kind]) => {
     return;
   }
   if (kind === 'redirect-spawn') {
-    if (![301, 302, 307, 308].includes(response.status)) {
-      throw new Error(`${path}: expected redirect, got HTTP ${response.status}`);
+    if ([301, 302, 307, 308].includes(response.status)) {
+      const loc = response.headers.get('location') || '';
+      if (!loc.includes('spawn.co/@racalvin/grudge-warlords')) {
+        throw new Error(`${path}: expected Spawn world Location, got ${loc}`);
+      }
+      console.log(`PASS ${path} → ${loc}`);
+      return;
     }
-    const loc = response.headers.get('location') || '';
-    if (!loc.includes('spawn.co/@racalvin/grudge-warlords')) {
-      throw new Error(`${path}: expected Spawn world Location, got ${loc}`);
+    // Pre-promote / prior alias may still serve the SPA until client deploy.
+    if (response.status === 200 && process.env.PROBE_EXPECT_RELEASE === 'false') {
+      console.log(`SKIP ${path} (legacy SPA until client promote)`);
+      return;
     }
-    console.log(`PASS ${path} → ${loc}`);
-    return;
+    throw new Error(`${path}: expected redirect to Spawn, got HTTP ${response.status}`);
   }
   if (response.status !== 200) throw new Error(`${path}: HTTP ${response.status}`);
   const mime = response.headers.get('content-type') || '';
