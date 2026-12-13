@@ -5,7 +5,6 @@ import {
   WARLORDS_FLOW_FLAGS,
   WARLORDS_HOME_ISLAND_MIN_LEVEL,
   airshipForwardRelativePath,
-  postCreateReturnRelativePath,
   resolveWarlordsProgress,
   warlordsStepUrl,
   type WarlordsFlowStepId,
@@ -76,7 +75,10 @@ export function isOpeningSeen(): boolean {
  * After tutorial: /airship → home island.
  */
 export function postCreatePlayPath(): string {
-  return postCreateReturnRelativePath(isTutorialComplete());
+  // The true Warlords game is on Spawn (@racalvin/grudge-warlords). A new hero lands on the
+  // Worlds desk, which opens Spawn; the in-browser cinema/tutorial/airship stay reachable directly.
+  // Previous in-browser return, for reference: postCreateReturnRelativePath(isTutorialComplete()).
+  return '/worlds/warlords';
 }
 
 /**

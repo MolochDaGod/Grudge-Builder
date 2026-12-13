@@ -230,9 +230,9 @@ export default function CreateCharacterPage() {
       }
 
       setCreationStep('complete');
-      // Return to home roster so the new hero is visible immediately
+      // Default: the Spawn launcher (same place Character Studio returns new heroes); an explicit returnTo still wins
       const params = new URLSearchParams(window.location.search);
-      const returnTo = params.get("returnTo") || "/home";
+      const returnTo = params.get("returnTo") || "/worlds/warlords";
       window.setTimeout(() => setLocation(returnTo), 1200);
     } catch (e: any) {
       toast({ title: "Creation Failed", description: e.message || "Could not create character.", variant: "destructive" });
@@ -689,7 +689,7 @@ export default function CreateCharacterPage() {
                     <Button onClick={() => setLocation("/game/character")} className="flex-1 bg-gradient-to-b from-amber-500 to-amber-700 text-stone-900 font-cinzel font-bold">
                       VIEW CHARACTER
                     </Button>
-                    <Button onClick={() => setLocation("/play")} variant="outline" className="flex-1 border-amber-700 text-amber-400 hover:bg-amber-900/20 font-cinzel font-bold">
+                    <Button onClick={() => setLocation("/worlds/warlords")} variant="outline" className="flex-1 border-amber-700 text-amber-400 hover:bg-amber-900/20 font-cinzel font-bold">
                       ENTER WORLD
                     </Button>
                   </div>

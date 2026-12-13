@@ -149,6 +149,7 @@ The owner's home island is the published **Spawn** world (engine 6), not the in-
 | **SSOT constant** | `shared/fleet/spawnWarlords.ts` → `SPAWN_WARLORDS_WORLD_URL` |
 | **Redirects (302)** | `/home-island`, `/home-island/` · `home.grudgewarlords.com/` · legacy `client.grudge-studio.com/home-island` (`vercel.json`) |
 | **SPA fallback** | `client/src/pages/home-island.tsx` client-redirects if navigated without a full page load |
+| **Enter World** | `/game/character` and `/create-character` **Enter World** go to `/worlds/warlords` (Worlds desk → Spawn play window). `play.grudgewarlords.com/` 302 → `grudgewarlords.com/worlds/warlords` (`vercel.json`). `/play` (zone client) is unchanged. |
 
 Git-triggered Vercel deploys are **disabled** (`vercel.json` → `git.deploymentEnabled: false`). Merging to `main` alone does **not** ship the redirect — run a production client deploy from a clean `main` worktree:
 
