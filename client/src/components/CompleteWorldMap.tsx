@@ -22,6 +22,8 @@ import {
   type CompleteWorldMapSnapshot,
 } from '@shared/definitions/completeWorldMap';
 import { LEGACY_SECTOR_IDS } from '@shared/definitions/sectorBridge';
+import { THREE_HOME_ISLAND_URL } from '@shared/fleet';
+import { navigateToGame } from '@/lib/gameNav';
 
 const SECTOR_SIZE = COMPLETE_MAP_SECTOR_SIZE_M;
 
@@ -466,7 +468,7 @@ export default function CompleteWorldMap({
             size="sm"
             variant="outline"
             className="border-slate-600 bg-black/60"
-            onClick={() => navigate('/home-island')}
+            onClick={() => navigateToGame(THREE_HOME_ISLAND_URL, navigate)}
           >
             <Home className="w-4 h-4 mr-1" />
             Home

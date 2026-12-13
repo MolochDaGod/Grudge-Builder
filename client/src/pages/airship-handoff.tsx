@@ -2,7 +2,7 @@
  * /airship · /airship-handoff — production Foundry handoff bridge.
  *
  * After tutorial is complete (and for every later hero):
- *   Foundry → /airship?characterId&from=gcs → /home-island
+ *   Foundry → /airship?characterId&from=gcs → Spawn live world
  *
  * First character / tutorial not complete:
  *   /airship (or Foundry default) → /tutorial?characterId&from=gcs
@@ -36,11 +36,15 @@ export default function AirshipHandoffPage() {
       const dest = resolveAirshipForward(id, String(from));
       if (isTutorialComplete()) {
         markAirshipSeen();
-        setStatus("Loading your home island…");
+        setStatus("Loading your home island on Spawn…");
       } else {
         setStatus("First voyage — leviathan attack · ship destroy · wash-up…");
       }
-      setLocation(dest);
+      if (/^https?:\/\//i.test(dest)) {
+        window.location.replace(dest);
+      } else {
+        setLocation(dest);
+      }
       return;
     }
 

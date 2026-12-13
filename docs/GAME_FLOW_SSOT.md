@@ -68,7 +68,7 @@ Code: `WARLORDS_PRODUCTION_FLOW` in `shared/definitions/warlordsProductionFlow.t
 ```
 ┌─────────────┐     ┌──────────────────────────┐     ┌─────────────────────────────┐
 │ Sign in     │────►│ Create or pick hero      │────►│ Live play (*.grudgewarlords.com) │
-│ id.*        │     │ character.*/foundry  or  │     │ /airship → /home-island     │
+│ id.*        │     │ character.*/foundry  or  │     │ /airship → Spawn home world │
 │             │     │ character.*/ (4-slot)    │     │ → /world-map · /play zones  │
 └─────────────┘     └──────────────────────────┘     │ (tutorial optional)         │
                                                       └──────────────┬──────────────┘
@@ -92,7 +92,7 @@ Code: `WARLORDS_PRODUCTION_FLOW` in `shared/definitions/warlordsProductionFlow.t
 | Create hero | **character.*** `/foundry` | Yes | No |
 | My Heroes (≤4) | **character.*** `/` | Yes | Pick one |
 | Airship handoff | **grudgewarlords.com** `/airship?characterId=&from=gcs` | Yes | Yes |
-| Home island | **grudgewarlords.com** `/home-island` (or play.*) | Yes | Yes — **no level-20 gate** |
+| Home island | **Spawn** `https://www.spawn.co/@racalvin/grudge-warlords` (apex `/home-island` 302s here) | Yes | Yes — **no level-20 gate** |
 | World map | **grudgewarlords.com** `/world-map` | Yes | Yes |
 | Open zone | **grudgewarlords.com** `/play?mode=zone&sector=…` | Yes | Yes |
 | Tutorial | **grudgewarlords.com** `/tutorial` | Yes | Yes — **optional** |
@@ -120,15 +120,16 @@ Empty roster / Create
   → character.grudge-studio.com/foundry?era=warlords&returnTo=https://grudgewarlords.com/airship
   → POST Railway /api/characters (gameEra=warlords, grudge6 model3d)
   → set active character localStorage
-  → grudgewarlords.com|/play.*/airship|home-island|play|tutorial?characterId=&from=gcs
+  → grudgewarlords.com|/play.*/airship|Spawn world|play|tutorial?characterId=&from=gcs
 ```
 - **`returnTo` must never** point at `character.*` or grudge6 lab hosts.  
 - Prefer **`https://grudgewarlords.com`** or **`play.grudgewarlords.com`** in `returnTo` (not studio portal).
+- Home island live play SSOT: `shared/fleet/spawnWarlords.ts` → `SPAWN_WARLORDS_WORLD_URL`.
 
 ### C. Session play loop (in-world)
 ```
 Select active UUID
-  → home-island (base, harvest, build)
+  → Spawn home world (published @racalvin/grudge-warlords; apex /home-island 302)
   → world-map → sector play (haven_shore default)
   → optional tutorial shipwreck
   → multiplayer Colyseus rooms (Railway)
@@ -176,12 +177,14 @@ https://character.grudge-studio.com/foundry?era=warlords&returnTo=https%3A%2F%2F
 # Enter zone with hero (apex live today)
 https://grudgewarlords.com/play?mode=zone&sector=haven_shore&worldSeed=grudge-world-1&skipIntro=1&characterId={uuid}
 
-# Preferred brand host after DNS
-https://play.grudgewarlords.com/home-island?characterId={uuid}&from=gcs
+# Home island — published Spawn world (engine 6)
+https://www.spawn.co/@racalvin/grudge-warlords
+# Apex alias (302, query preserved):
+https://grudgewarlords.com/home-island?characterId={uuid}&from=gcs
 
 # Pretty hosts (after DNS + redirects)
 https://airship.grudgewarlords.com/?characterId={uuid}&from=gcs
-https://home.grudgewarlords.com/?characterId={uuid}
+https://home.grudgewarlords.com/   # 302 → Spawn world
 https://map.grudgewarlords.com/
 
 # Craft suite (Warlords product domain)

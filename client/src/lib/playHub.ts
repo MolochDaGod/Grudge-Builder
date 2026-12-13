@@ -6,17 +6,20 @@ import { characterAPI, WARLORDS_ERA } from '@/lib/api';
 import type { Character } from '@/lib/characterManager';
 import { CharacterManager } from '@/lib/characterManager';
 import { getToken, authHeaders } from '@/lib/grudgeBackend';
-import { weaponTypeFromModel3d } from '@shared/fleet';
+import { threeHomeIslandUrl, weaponTypeFromModel3d } from '@shared/fleet';
 
-export type PlayDestination =
-  | { path: '/'; reason: 'sign_in' }
-  | { path: '/create-character' | `/create-character?${string}`; reason: 'no_character' }
-  | { path: '/island-reveal' | `/island-reveal?${string}`; reason: 'no_island' }
-  | { path: '/home-island' | `/home-island?${string}`; reason: 'play_home_island' }
-  | { path: `/leviathan-cinema?${string}`; reason: 'play_tutorial' }
-  | { path: string; reason: 'play_open_world' }
-  | { path: '/ocean'; reason: 'play_ocean' }
-  | { path: '/home'; reason: 'hub' };
+export type PlayDestination = {
+  path: string;
+  reason:
+    | 'sign_in'
+    | 'no_character'
+    | 'no_island'
+    | 'play_home_island'
+    | 'play_tutorial'
+    | 'play_open_world'
+    | 'play_ocean'
+    | 'hub';
+};
 
 export interface PlayReadiness {
   signedIn: boolean;
@@ -74,7 +77,7 @@ export async function fetchPlayReadiness(): Promise<PlayReadiness> {
 /**
  * Resolve where "Play Warlords" should land for this account.
  *
- * Pipeline: auth → character → home island (create if missing) → home-island 3D.
+ * Pipeline: auth → character → home island (create if missing) → Spawn live world.
  * Open world is a separate explicit action (ocean / sector play).
  */
 export async function resolvePlayDestination(): Promise<PlayDestination> {
@@ -110,7 +113,10 @@ export async function resolvePlayDestination(): Promise<PlayDestination> {
   }
 
   return {
-    path: `/home-island?${charQ}from=play`,
+    path: threeHomeIslandUrl({
+      characterId: readiness.activeCharacterId || undefined,
+      from: 'play',
+    }),
     reason: 'play_home_island',
   };
 }

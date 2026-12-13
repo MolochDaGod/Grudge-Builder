@@ -7,6 +7,7 @@ import { createGameClient } from '@/lib/gameClient';
 import { resolvePlayDestination } from '@/lib/playHub';
 import { WORLD_SECTORS } from '@shared/definitions/worldMapSectors';
 import { assetUrl } from '@/lib/assetConfig';
+import { navigateToGame } from '@/lib/gameNav';
 import './game-lobby.css';
 
 type LiveRoom = { roomId: string; name: string; clients: number; maxClients: number; locked?: boolean; metadata?: { kind?: string; title?: string; sectorId?: string; phase?: string } };
@@ -133,7 +134,7 @@ export default function GameLobby() {
   async function continueGame() {
     if (!isAuthenticated) { openLogin('/lobby'); return; }
     setBusy(true);
-    try { navigate((await resolvePlayDestination()).path); }
+    try { navigateToGame((await resolvePlayDestination()).path, navigate); }
     catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enter the game.'); }
     finally { setBusy(false); }
   }

@@ -28,7 +28,11 @@ import {
   markOpeningSeen,
 } from "@/lib/warlordsOnboarding";
 import { fetchPlayReadiness } from "@/lib/playHub";
-import { WARLORDS_HOME_ACTIONS, WARLORDS_LOBBY_PATH } from "@shared/fleet";
+import {
+  WARLORDS_HOME_ACTIONS,
+  WARLORDS_LOBBY_PATH,
+  threeHomeIslandUrl,
+} from "@shared/fleet";
 import { useObjectStoreData, getBaseItems } from "@/lib/objectStoreData";
 import { resolveIconUrl, iconOnError } from "@/lib/iconResolver";
 
@@ -108,7 +112,13 @@ async function resolveHomeForward(): Promise<{ path: string; reason: RouteReason
     return { path: `/island-reveal?${idQ}`, reason: "no_island" };
   }
 
-  return { path: `/home-island?${idQ}`, reason: "play_home_island" };
+  return {
+    path: threeHomeIslandUrl({
+      characterId: charId || undefined,
+      from: "home",
+    }),
+    reason: "play_home_island",
+  };
 }
 
 const REASON_COPY: Record<RouteReason, string> = {

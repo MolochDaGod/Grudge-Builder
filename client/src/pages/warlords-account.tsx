@@ -28,6 +28,8 @@ import {
   ExternalLink,
   Loader2,
 } from 'lucide-react';
+import { THREE_HOME_ISLAND_URL, threeHomeIslandUrl } from '@shared/fleet';
+import { navigateToGame } from '@/lib/gameNav';
 
 interface ConnProbe {
   id: string;
@@ -152,7 +154,7 @@ export default function WarlordsAccountPage() {
             onClick={async () => {
               try {
                 const dest = await resolvePlayDestination();
-                setLocation(dest.path);
+                navigateToGame(dest.path, setLocation);
               } catch (error) {
                 setFlowError(error instanceof Error ? error.message : 'Unable to start your journey.');
               }
@@ -278,9 +280,12 @@ export default function WarlordsAccountPage() {
                       {c.raceId} · {c.classId || '—'} · Lv {c.level ?? 1}
                     </div>
                   </div>
-                  <Link href="/home-island">
-                    <a className="text-[11px] text-emerald-400 no-underline">Island</a>
-                  </Link>
+                  <a
+                    href={threeHomeIslandUrl({ characterId: c.id, from: 'account' })}
+                    className="text-[11px] text-emerald-400 no-underline"
+                  >
+                    Island
+                  </a>
                 </li>
               ))}
             </ul>
@@ -310,10 +315,14 @@ export default function WarlordsAccountPage() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => isAuthenticated ? setLocation('/home-island') : openLogin('/home-island')}
+              onClick={() =>
+                isAuthenticated
+                  ? navigateToGame(THREE_HOME_ISLAND_URL, setLocation)
+                  : openLogin('/home-island')
+              }
               className="px-3 py-1.5 rounded-md text-xs border border-emerald-800/50 text-emerald-400 bg-emerald-950/20 cursor-pointer"
             >
-              Open 3D home island
+              Open home island on Spawn
             </button>
             <button
               type="button"

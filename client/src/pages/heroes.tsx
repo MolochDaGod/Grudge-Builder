@@ -21,6 +21,8 @@ import { pickCrewSlots } from "@/components/heroes/heroesCrewLoader";
 import HeroesSeasideCinemaScene from "@/components/heroes/HeroesSeasideCinemaScene";
 import { Link } from "wouter";
 import { isTutorialComplete } from "@/lib/warlordsOnboarding";
+import { threeHomeIslandUrl } from "@shared/fleet";
+import { navigateToGame } from "@/lib/gameNav";
 
 const MAX_SLOTS = 4;
 
@@ -45,7 +47,7 @@ const DEST: { id: PlayDest; label: string; path: (id: string) => string; icon: R
   {
     id: "home_island",
     label: "Home Island",
-    path: (id) => `/home-island?characterId=${encodeURIComponent(id)}&from=heroes`,
+    path: (id) => threeHomeIslandUrl({ characterId: id, from: "heroes" }),
     icon: <Home className="w-4 h-4" />,
   },
   {
@@ -287,7 +289,7 @@ export default function HeroesPage() {
         pick = "home_island";
       }
       const d = DEST.find((x) => x.id === pick) ?? DEST[0];
-      setLocation(d.path(selected.id));
+      navigateToGame(d.path(selected.id), setLocation);
     },
     [selected, setActive, dest, tutorialDone, setLocation],
   );

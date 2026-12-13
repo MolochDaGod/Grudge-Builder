@@ -20,6 +20,8 @@ import {
   playDestinationLabel,
   type PlayReadiness,
 } from "@/lib/playHub";
+import { THREE_HOME_ISLAND_URL } from "@shared/fleet";
+import { navigateToGame } from "@/lib/gameNav";
 
 interface IslandStatus {
   homeIsland: boolean;
@@ -56,7 +58,7 @@ export default function AccountPage() {
     setPlayLoading(true);
     try {
       const dest = await resolvePlayDestination();
-      setLocation(dest.path);
+      navigateToGame(dest.path, setLocation);
     } finally {
       setPlayLoading(false);
     }
@@ -299,7 +301,7 @@ export default function AccountPage() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Button size="sm" variant="outline" className="border-emerald-700/50 text-emerald-400 hover:bg-emerald-900/20"
-                      onClick={() => setLocation('/home-island')}>3D Home Island</Button>
+                      onClick={() => navigateToGame(THREE_HOME_ISLAND_URL, setLocation)}>Home Island (Spawn)</Button>
                     <Button size="sm" variant="ghost" className="text-slate-400 hover:text-emerald-300 text-xs"
                       onClick={() => setLocation('/island-v2')}>2D Island</Button>
                   </div>
