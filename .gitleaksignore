@@ -1,0 +1,23 @@
+# gitleaks false positives in history, reviewed 2026-12-15 (each value checked, none is a secret):
+#  - completeFlagKey / STORAGE_KEY / (MOCAP_)HANDOFF_KEY: localStorage and postMessage key names (word_word_word_v1)
+#  - API_ROUTES.md, DATABASE_BEST_PRACTICES.md: curl examples with Bearer YOUR_TOKEN or no auth
+#  - probe-puter-sites.ps1: Puter site names; attached_assets paste: a Puter page and a Squarespace script URL
+#  - .tmp-main-panel: the public Cloudflare Insights beacon token; *.eps: vector image data
+# Exact fingerprints only, so a real key anywhere else still fails the scan.
+4ec57cfeb8d5059c4344ee865de921fcdc7638df:shared/definitions/warlordsProductionFlow.ts:generic-api-key:89
+6d467c6ddbcf7f93557722d6c8e5aa018f1615bb:DATABASE_BEST_PRACTICES.md:curl-auth-header:40
+6d467c6ddbcf7f93557722d6c8e5aa018f1615bb:attached_assets/Pasted--DOCTYPE-html-html-lang-en-head-title-Warlords-title-m-_1766661954301.txt:generic-api-key:126
+6d467c6ddbcf7f93557722d6c8e5aa018f1615bb:attached_assets/Pasted--DOCTYPE-html-html-lang-en-head-title-Warlords-title-m-_1766661954301.txt:generic-api-key:184
+6d467c6ddbcf7f93557722d6c8e5aa018f1615bb:public/sprites/2dassets/chibi-orc-ogre-goblin/Goblin/EPS/Goblin_Body.eps:generic-api-key:10004
+6d467c6ddbcf7f93557722d6c8e5aa018f1615bb:public/sprites/2dassets/chibi-orc-ogre-goblin/Ogre/EPS/Ogre_Body.eps:generic-api-key:9914
+6d467c6ddbcf7f93557722d6c8e5aa018f1615bb:public/sprites/2dassets/chibi-zombie-villager/Zombie_Villager_3/EPS/Zombie_Villager_Right Arm.eps:generic-api-key:10394
+73400b6110da33a04ee6f09331b723871a99f3e8:client/src/lib/animation/videoMocap/mocapBridge.ts:generic-api-key:10
+73400b6110da33a04ee6f09331b723871a99f3e8:workers/anim-studio/src/app.js:generic-api-key:6
+a824873b48caa610528f50a3e2dc00990061484c:client/src/tutorial/useTravelerMissions.ts:generic-api-key:33
+af1df99c070b111b5bd912513ed0c3bf4225e9bf:API_ROUTES.md:curl-auth-header:633
+af1df99c070b111b5bd912513ed0c3bf4225e9bf:API_ROUTES.md:curl-auth-header:663
+af1df99c070b111b5bd912513ed0c3bf4225e9bf:API_ROUTES.md:curl-auth-header:669
+af1df99c070b111b5bd912513ed0c3bf4225e9bf:API_ROUTES.md:curl-auth-header:675
+bc2bbc7bad8972af9a2d2dc3fe984a7e4d191a91:scripts/probe-puter-sites.ps1:generic-api-key:32
+ee3129710d01d211785b68bf3e8df5e21cb6efda:.tmp-main-panel/main-panel.html:generic-api-key:1036
+ee3129710d01d211785b68bf3e8df5e21cb6efda:shared/definitions/warlordsProductionFlow.ts:generic-api-key:95
