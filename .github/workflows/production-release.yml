@@ -26,6 +26,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # A run started by hand can pick any branch; production ships only commits that are on main
+      # (from cursor/gate-production-deploys-9a4c, without making every deploy manual).
+      - name: Only commits on main deploy
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch --no-tags --unshallow origin main 2>/dev/null || git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Refusing production deploy: $GITHUB_SHA is not on main. Nothing was deployed."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -64,7 +74,10 @@ jobs:
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          railway up --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT" --service "$RAILWAY_SERVICE" --message "production $GITHUB_SHA"
+          if ! railway up --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT" --service "$RAILWAY_SERVICE" --message "production $GITHUB_SHA"; then
+            echo "::error::railway up failed, so production grudge-api was not updated (the client may still ship). If the log says Unauthorized, the RAILWAY_TOKEN repository secret is dead: in Railway open project grudge-warlords-rpg, Settings, Tokens, create a project token for the production environment, and save it as RAILWAY_TOKEN under GitHub Settings, Secrets and variables, Actions."
+            exit 1
+          fi
           for i in $(seq 1 36); do
             code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$RAILWAY_URL/api/health" || true)
             if [ "$code" = 200 ]; then cat /tmp/health.json; exit 0; fi
