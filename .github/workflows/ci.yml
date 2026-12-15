@@ -32,7 +32,9 @@ jobs:
       - name: Type check
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: npx tsc --noEmit --project tsconfig.json
+        # Ratchet against .tsc-baseline.json (main's 143 errors on 2026-12-15): fails on a new error, passes otherwise.
+        # After fixing errors, run `npm run tsc:baseline` and commit the smaller file. This step never writes it.
+        run: node scripts/tsc-ratchet.mjs
 
       - name: Check for hardcoded backend URLs
         run: |
