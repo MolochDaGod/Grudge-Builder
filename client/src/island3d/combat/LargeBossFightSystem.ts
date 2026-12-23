@@ -95,6 +95,10 @@ export class LargeBossFightSystem {
   private cinema: BossCinemaFx;
   private warnings: AttackWarningSystem;
   private state: LargeBossState = 'intro';
+
+  private getState(): LargeBossState {
+    return this.state;
+  }
   private phase: PipBossPhaseDef;
   private hp: number;
   private maxHp: number;
@@ -606,7 +610,7 @@ export class LargeBossFightSystem {
 
     if (this.lavaKit) {
       const lavaTick = this.lavaKit.update(dt, playerPos);
-      if (lavaTick.stunStarted && this.state !== 'dead') {
+      if (lavaTick.stunStarted) {
         this.state = 'stunned';
         this.stateT = 0;
         this.currentAttack = null;
@@ -811,7 +815,9 @@ export class LargeBossFightSystem {
             this.cinema.root.remove(this.sweepGroup);
             this.sweepGroup = null;
           }
-          if (this.state !== 'weak') {
+          // TS ignores later writes to a class field inside a switch case; read through a getter-like call.
+          const stateAfterAttack: LargeBossState = this.getState();
+          if (stateAfterAttack !== 'weak') {
             this.state = 'recover';
             this.stateT = 0;
           }

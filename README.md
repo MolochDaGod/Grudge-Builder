@@ -544,3 +544,18 @@ Steam app **2707990** — see [docs/STEAM.md](docs/STEAM.md). Web fleet is the d
 ## Type checking & changelog
 
 `npm run check` runs `tsc` (not part of `npm run build`, which is `tsx script/build.ts`: Vite client + esbuild server). There are known remaining type errors that are being burned down in focused PRs. See [CHANGELOG.md](./CHANGELOG.md).
+
+
+## JWT issuer/audience validation
+
+The server (live at id.grudge-studio.com / api.grudge-studio.com) verifies Grudge ID JWTs through `verifyGrudgeJwt` in `server/lib/grudgeJwt.ts`, the same permissive policy as grudge-backend:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GRUDGE_JWT_ISSUER` | `https://id.grudge-studio.com` | Required value of `iss` when the token has one |
+| `GRUDGE_JWT_AUDIENCE` | `grudge-studio` | Accepted `aud` values (comma list); launch tokens may carry a studio app URL |
+| `GRUDGE_JWT_REQUIRE_ISS_AUD` | unset | `1`/`true` = strict: reject tokens without `iss`/`aud` |
+
+Tokens without `iss`/`aud` (today's session tokens) are accepted unless strict mode is on. A token that claims a foreign issuer or audience is rejected.
+
+Type-check: `npm run check`; CI ratchet `npm run tsc:ratchet` (baseline now 0).

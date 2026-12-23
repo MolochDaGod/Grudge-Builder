@@ -95,7 +95,10 @@ export function IslandCutscene({
       {/* Warlords era cinematic — R2 CDN */}
       {cutsceneVideoSrc && (
         <video
-          ref={videoRef}
+          ref={(el) => {
+            videoRef.current = el;
+            if (el) el.setAttribute("referrerpolicy", "no-referrer");
+          }}
           className="absolute inset-0 w-full h-full object-cover opacity-70"
           src={cutsceneVideoSrc}
           poster={assetUrl('/backgrounds/ocean_battle.png')}
@@ -104,7 +107,6 @@ export function IslandCutscene({
           playsInline
           autoPlay
           preload="auto"
-          referrerPolicy="no-referrer"
         />
       )}
 
