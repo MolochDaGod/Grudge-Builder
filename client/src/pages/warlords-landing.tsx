@@ -177,7 +177,7 @@ export default function WarlordsLandingPage() {
               playsInline
               loop
               preload="auto"
-              referrerPolicy="no-referrer"
+              ref={(el) => { if (el) el.setAttribute("referrerpolicy", "no-referrer"); }}
               className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-lighten"
             />
           )}

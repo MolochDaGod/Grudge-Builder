@@ -1395,7 +1395,6 @@ export class Island3DEngine {
     );
     progress(12);
     const terrainMaterial = await createTerrainMaterialAsync({
-      biome: this.config.biome ?? 'beach',
     });
     const segs = HOME_ISLAND_TERRAIN_SEGMENTS;
     const terrainConfig: IslandTerrainConfig = {
@@ -1534,8 +1533,7 @@ export class Island3DEngine {
       {
         worldSizeM: HOME_ISLAND_WORLD_SIZE_M,
         seed: this.config.seed,
-        biome: this.config.biome ?? 'beach',
-        campClearRadiusM: foundation.campClearRadiusM ?? HOME_ISLAND_CAMP_CLEAR_RADIUS_M,
+          campClearRadiusM: foundation.campClearRadiusM ?? HOME_ISLAND_CAMP_CLEAR_RADIUS_M,
         campX: campWorld.x,
         campZ: campWorld.z,
         layers: 4,
@@ -1820,9 +1818,6 @@ export class Island3DEngine {
         await scatterBattleNatureOnTerrain(this.scene, mesh, {
           worldSizeM: foot,
           seed: `${worldSeed}:${island.id}`,
-          biome: sector.biome,
-          originX: island.position[0],
-          originZ: island.position[2],
           campX: island.position[0],
           campZ: island.position[2],
           campClearRadiusM: Math.max(24, foot * 0.04),

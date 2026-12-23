@@ -25,7 +25,9 @@ export type FxPresetId =
   | 'boat_smoke'
   | 'attack_burst'
   | 'teleport_smoke'
-  | 'dash_foot';
+  | 'dash_foot'
+  | 'spell_fire_trail'
+  | 'spell_fire_projectile';
 
 export interface FxPreset {
   id: FxPresetId;
@@ -164,6 +166,38 @@ export const FX_PRESETS: Record<FxPresetId, FxPreset> = {
     colorB: new THREE.Color(0x6b5b45),
     opacity: 0.5,
     continuous: false,
+  },
+  // Spell FX: a continuous fire trail behind a moving projectile head
+  spell_fire_trail: {
+    id: 'spell_fire_trail',
+    mode: 'fire',
+    count: 40,
+    rate: 60,
+    life: [0.15, 0.4],
+    size: [0.12, 0.35],
+    speed: [0.2, 0.8],
+    spread: 0.15,
+    gravity: 0.2,
+    colorA: new THREE.Color(0xffcc55),
+    colorB: new THREE.Color(0xff4400),
+    opacity: 0.9,
+    continuous: true,
+  },
+  // Spell FX: the bright, fast fireball head
+  spell_fire_projectile: {
+    id: 'spell_fire_projectile',
+    mode: 'fire',
+    count: 24,
+    rate: 30,
+    life: [0.2, 0.5],
+    size: [0.25, 0.6],
+    speed: [0.6, 1.8],
+    spread: 0.3,
+    gravity: 0,
+    colorA: new THREE.Color(0xffee88),
+    colorB: new THREE.Color(0xff5500),
+    opacity: 1,
+    continuous: true,
   },
 };
 

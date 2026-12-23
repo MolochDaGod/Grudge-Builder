@@ -639,7 +639,7 @@ export class CharacterController3D {
       opts?.classId ?? this.classIdStored,
       opts?.characterId,
       undefined,
-      opts?.model3d ?? this.model3dStored,
+      opts?.model3d ?? this.model3dStored ?? undefined,
       opts?.equipment ?? this.equipment,
     );
   }
@@ -2909,6 +2909,12 @@ export class CharacterController3D {
     this.tutorialLockedHp = lockedHp;
     // Limp: slower base move during wash-up (SI m/s)
     this.baseMoveSpeed = Math.min(this.baseMoveSpeed, 1.15);
+  }
+
+  /** Snap the character model to face the given yaw (radians). */
+  setFacingYaw(yaw: number): void {
+    if (!Number.isFinite(yaw)) return;
+    this.model.rotation.y = yaw;
   }
 
   disableTutorialInjuredMode(): void {

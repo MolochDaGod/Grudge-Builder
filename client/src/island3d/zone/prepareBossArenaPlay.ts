@@ -57,7 +57,7 @@ function meshLocalSize(mesh: THREE.Mesh): { x: number; y: number; z: number } {
 }
 
 /** Scale + plant so play is SI metres (do not hero-fit). */
-export function plantBossArenaSi(root: THREE.Object3D, targetExtentM = BOSS_ARENA_SIZE.xzTargetM) {
+export function plantBossArenaSi(root: THREE.Object3D, targetExtentM: number = BOSS_ARENA_SIZE.xzTargetM) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();

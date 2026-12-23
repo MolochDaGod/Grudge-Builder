@@ -3,6 +3,7 @@ import { GAME_DATA_API } from '@/lib/grudgeConfig';
 declare global {
   interface Window {
     puter: {
+      net?: { fetch: (url: string, init?: RequestInit) => Promise<Response> };
       ai: {
         chat: (prompt: string | object[], options?: {
           model?: string;

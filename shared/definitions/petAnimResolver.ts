@@ -64,16 +64,16 @@ export function resolvePetAnimations(clipNames: string[]): PetAnimStates {
   for (const [key, prefs] of exactPref) {
     const hit = names.find((n) => prefs.some((p) => n === p || n.toLowerCase() === p.toLowerCase()));
     if (hit) {
-      (result as Record<string, string>)[key] = hit;
+      (result as unknown as Record<string, string>)[key] = hit;
       used.add(hit);
     }
   }
 
   for (const { key, re } of PATTERNS) {
-    if ((result as Record<string, string | undefined>)[key] && key !== 'idle') continue;
+    if ((result as unknown as Record<string, string | undefined>)[key] && key !== 'idle') continue;
     const hit = names.find((n) => !used.has(n) && re.test(n));
     if (hit) {
-      (result as Record<string, string>)[key] = hit;
+      (result as unknown as Record<string, string>)[key] = hit;
       used.add(hit);
     }
   }

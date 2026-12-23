@@ -107,7 +107,8 @@ function toPrefab(item: EquipmentItem): ArmorPrefabEntry {
   // Until meshes land on CDN, mark as fallback (stats ready, art pending)
   // Gems/accessories often icon-only → ready with sprite convention
   const isAccessory = ['Ring', 'Necklace', 'Relic', 'Offhand'].includes(item.type);
-  const status: ArmorPrefabStatus = isAccessory ? 'ready' : 'fallback';
+  // No mesh/icon resolved yet -> 'missing'; accessories ship ready; the rest fall back to the interim mesh.
+  const status: ArmorPrefabStatus = !isAccessory && !mesh.r2Key && !iconPath ? 'missing' : isAccessory ? 'ready' : 'fallback';
 
   return {
     id: item.id,

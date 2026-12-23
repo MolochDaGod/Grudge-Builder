@@ -183,7 +183,7 @@ export function TutorialGameHUD(props: TutorialGameHUDProps) {
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-1.5 pointer-events-auto">
         {classHotbar.slice(0, 6).map((slot, i) => (
           <div
-            key={slot.id}
+            key={slot.skillId ?? `${slot.kind}-${slot.index}`}
             title={slot.locked ? slot.lockReason : slot.label}
             className={`relative w-11 h-11 rounded-lg border flex items-center justify-center text-base ${
               slot.locked

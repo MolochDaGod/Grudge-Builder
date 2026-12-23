@@ -91,7 +91,7 @@ export function fromBackendCharacter(src: BackendCharacter): Character {
     classId: src.class,
     level: src.level || 1,
     xp: v.xp ?? ext?.xp ?? 0,
-    hp: src.hp ?? ext?.hp ?? 100,
+    hp: src.hp ?? 100,
     energy: v.energy ?? ext?.energy ?? 50,
     attributes: v.attributes ?? ext?.attributes ?? {
       strength: src.strength || 10,

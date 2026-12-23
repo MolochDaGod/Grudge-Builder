@@ -226,7 +226,7 @@ export class CinemaDeckMages {
       if (!m || m.phase === 'ragdoll') continue;
       m.castingMode = opts.casting;
       m.beatAnim = opts.anims[i] ?? 'idle';
-      if (!opts.casting && m.phase !== 'ragdoll') {
+      if (!opts.casting) {
         // Soft return to idle — don't hard-restart every beat
         if (m.phase !== 'idle') {
           m.phase = 'idle';

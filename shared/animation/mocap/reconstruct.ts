@@ -50,7 +50,7 @@ export function templateFromIntent(
   const d = clampDuration(durationSec);
   const n = Math.min(48, Math.max(8, Math.round(d * 6)));
   const frames: MotionPoseFrame[] = [];
-  const R = (arm: "r" | "l", x: number, y: number, z: number) => {
+  const R = (arm: "r" | "l", x: number, y: number, z: number): Record<string, [number, number, number, number]> => {
     const q = eulerToQuat(...(deg(x, y, z) as [number, number, number]));
     if (skeleton === "bip001") {
       return arm === "r"
@@ -115,7 +115,7 @@ export function templateFromIntent(
     } else if (intent === "loco" || intent === "walk" || intent === "run") {
       phase = "active";
       const gait = Math.sin(u * Math.PI * 4);
-      const leg = skeleton === "bip001"
+      const leg: Record<string, [number, number, number, number]> = skeleton === "bip001"
         ? {
             Bip001_L_Thigh: eulerToQuat(...(deg(gait * 30, 0, 0) as [number, number, number])),
             Bip001_R_Thigh: eulerToQuat(...(deg(-gait * 30, 0, 0) as [number, number, number])),

@@ -148,7 +148,7 @@ async function fetchJsonMulti<T>(endpoint: string, fallback: T): Promise<T> {
       const data = (await res.json()) as T;
       // Reject empty zone payloads
       if (data && typeof data === 'object' && 'zones' in (data as object)) {
-        const z = (data as WarlordsZonesDoc).zones;
+        const z = (data as unknown as WarlordsZonesDoc).zones;
         if (!Array.isArray(z) || z.length === 0) continue;
       }
       return data;

@@ -673,7 +673,7 @@ async function getPhantomSDK(): Promise<{
   if (!_phantomSdk) {
     const { BrowserSDK, AddressType } = await import("@phantom/browser-sdk");
     _phantomSdk = new BrowserSDK({
-      providerType: "embedded",
+      providers: ["google", "apple", "phantom"],
       embeddedWalletType: "user-wallet",
       addressTypes: [AddressType.solana],
       appId: phantomAppId(),

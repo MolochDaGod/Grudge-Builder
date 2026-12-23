@@ -67,7 +67,7 @@ export interface SectorHarvestSpec {
 }
 
 export interface SectorWildlifeSpec {
-  animals: [string, string, string, string, string];
+  animals: string[];
   fishSpecies: readonly string[];
   landSpawnCount: number;
   fishSpawnCount: number;

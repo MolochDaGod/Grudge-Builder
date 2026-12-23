@@ -12,6 +12,8 @@ import {
   BARBARIAN_REFERENCE,
 } from "./promptTemplates";
 import { AI_DEFAULTS } from "@shared/aiModels";
+import OpenAI from "openai";
+import { openai } from "../integrations/image/client";
 
 /** AI Gateway URL — all image generation goes through ai.grudge-studio.com */
 const AI_GATEWAY = process.env.AI_GATEWAY_URL || 'https://ai.grudge-studio.com';
@@ -126,6 +128,7 @@ export class SpriteGeneratorService {
       const filename = `${animationType.toLowerCase()}_${direction.replace("-", "_")}.png`;
       const outputPath = path.join(this.outputDir, filename);
 
+      if (!imageData.b64_json) throw new Error("Image data has no base64 payload");
       const buffer = Buffer.from(imageData.b64_json, "base64");
       fs.writeFileSync(outputPath, buffer);
 
@@ -226,7 +229,7 @@ OUTPUT: ${16 * frameCount}x32 pixel spritesheet
 STYLE: Classic 16-bit RPG pixel art, limited 16-24 color palette, clean pixel edges, transparent background`;
 
     try {
-      let imageInput: OpenAI.Images.ImageEditParams.Image | undefined;
+      let imageInput: OpenAI.Images.Image | undefined;
 
       if (fs.existsSync(referenceImagePath)) {
         const imageBuffer = fs.readFileSync(referenceImagePath);
@@ -244,7 +247,8 @@ STYLE: Classic 16-bit RPG pixel art, limited 16-24 color palette, clean pixel ed
         size: "1024x1024",
       });
 
-      const imageData = response.data[0];
+      const imageData = response.data?.[0];
+      if (!imageData) throw new Error("No image data returned");
 
       if (!imageData.b64_json) {
         throw new Error("No image data returned");

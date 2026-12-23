@@ -96,7 +96,7 @@ function splitMeshIntoFour(mesh: THREE.Mesh, origin: THREE.Vector3): THREE.Mesh[
     const q =
       ((a.x + b.x + c.x) / 3 >= origin.x ? 1 : 0) +
       ((a.z + b.z + c.z) / 3 >= origin.z ? 2 : 0);
-    idxBuckets[qSafe].push(i0, i0 + 1, i0 + 2);
+    idxBuckets[q].push(i0, i0 + 1, i0 + 2);
   }
   const out: THREE.Mesh[] = [];
   for (let i = 0; i < 4; i++) {

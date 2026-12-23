@@ -1,11 +1,17 @@
 import { db } from "./db";
 import { races, classes, spriteSheets, dungeonTemplates, tilesets, items, spells, skills, monsters, loreEntities } from "@shared/schema";
+
+type ItemInsert = typeof items.$inferInsert;
+type SpriteSheetInsert = typeof spriteSheets.$inferInsert;
 import { ALL_WEAPONS, type Weapon } from "@shared/definitions/weaponsData";
 import { ALL_EQUIPMENT, type EquipmentItem } from "@shared/definitions/equipmentData";
 import { CRAFTING_MATERIALS, type CraftingMaterial } from "@shared/definitions/materials";
-import { SPELLS, type SpellDefinition } from "@shared/definitions/spells";
-import { SKILLS, type SkillDefinition } from "@shared/definitions/skills";
-import { MONSTERS, type MonsterDefinition } from "@shared/definitions/monsters";
+import { SPELLS } from "@shared/definitions/spells";
+import type { SpellDefinition } from "@shared/definitions/types";
+import { SKILLS } from "@shared/definitions/skills";
+import type { SkillDefinition } from "@shared/definitions/types";
+import { MONSTERS } from "@shared/definitions/monsters";
+import type { MonsterDefinition } from "@shared/definitions/types";
 import { ITEMS } from "@shared/definitions/items";
 import { ALL_FOOD_RECIPES, generateTieredFood } from "@shared/definitions/foods";
 import { seedLoreEntities } from "./seeds/loreSeed";
@@ -92,7 +98,7 @@ async function seedWeapons() {
       maxStack: 1,
       sellValue: Math.round(weapon.stats.damageBase * 10),
     };
-    await db.insert(items).values(itemData).onConflictDoNothing();
+    await db.insert(items).values(itemData as unknown as ItemInsert).onConflictDoNothing();
     count++;
   }
   console.log(`Seeded ${count} weapons`);
@@ -127,7 +133,7 @@ async function seedEquipment() {
       maxStack: 1,
       sellValue: Math.round(equip.stats.hpBase + equip.stats.manaBase),
     };
-    await db.insert(items).values(itemData).onConflictDoNothing();
+    await db.insert(items).values(itemData as unknown as ItemInsert).onConflictDoNothing();
     count++;
   }
   console.log(`Seeded ${count} armor pieces`);
@@ -149,7 +155,7 @@ async function seedMaterials() {
       maxStack: 999,
       sellValue: mat.tier * 5,
     };
-    await db.insert(items).values(itemData).onConflictDoNothing();
+    await db.insert(items).values(itemData as unknown as ItemInsert).onConflictDoNothing();
     count++;
   }
   console.log(`Seeded ${count} crafting materials`);
@@ -162,9 +168,9 @@ async function seedMiscItems() {
       id: item.id,
       name: item.name,
       type: item.type,
-      subType: item.weaponType || item.armorType || null,
+      subType: item.weaponType || item.armorSlot || null,
       rarity: item.rarity || "common",
-      tier: item.tier || 1,
+      tier: 1, // ItemDefinition has no tier; the old item.tier was always undefined
       description: item.description,
       stats: item.stats || {},
       requirements: item.levelRequirement ? { level: item.levelRequirement } : null,
@@ -172,7 +178,7 @@ async function seedMiscItems() {
       maxStack: item.stackable ? 999 : 1,
       sellValue: item.sellValue || 1,
     };
-    await db.insert(items).values(itemData).onConflictDoNothing();
+    await db.insert(items).values(itemData as unknown as ItemInsert).onConflictDoNothing();
     count++;
   }
   console.log(`Seeded ${count} misc items`);
@@ -203,7 +209,7 @@ async function seedFoods() {
         maxStack: 20,
         sellValue: tier * 10,
       };
-      await db.insert(items).values(itemData).onConflictDoNothing();
+      await db.insert(items).values(itemData as unknown as ItemInsert).onConflictDoNothing();
       count++;
     }
   }
@@ -287,8 +293,6 @@ async function seedMonsters() {
       lootTable: monster.lootTable?.map(l => ({
         itemId: l.itemId,
         chance: l.chance,
-        minQty: l.minQty,
-        maxQty: l.maxQty,
       })) || [],
       spriteSheetId: monster.spriteSet?.toLowerCase() || null,
       description: monster.description,
@@ -481,7 +485,7 @@ async function seedSpriteSheets() {
   ];
   
   for (const sprite of spriteData) {
-    await db.insert(spriteSheets).values(sprite).onConflictDoNothing();
+    await db.insert(spriteSheets).values(sprite as unknown as SpriteSheetInsert).onConflictDoNothing();
   }
   console.log(`Seeded ${spriteData.length} sprite sheets`);
 }

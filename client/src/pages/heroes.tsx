@@ -232,7 +232,7 @@ export default function HeroesPage() {
 
   // Nexus /heroes on client.*; never merge warlords airship crew here
   const crew = useMemo(
-    () => pickCrewSlots([], eraChars, MAX_SLOTS, rosterEra),
+    () => pickCrewSlots([], eraChars, MAX_SLOTS, rosterEra === 'warlords' ? 'warlords' : 'voxel'),
     [eraChars, rosterEra],
   );
 

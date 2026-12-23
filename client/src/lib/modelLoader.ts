@@ -631,6 +631,7 @@ async function loadPLYAsset(url: string, opts: LoadOptions) {
 async function loadDAEAsset(url: string, opts: LoadOptions) {
   const { ColladaLoader } = await import("three/examples/jsm/loaders/ColladaLoader.js");
   const collada = await new ColladaLoader().loadAsync(url, wrapProgress(opts.onProgress));
+  if (!collada?.scene) throw new Error(`Collada file has no scene: ${url}`);
   const scene = collada.scene as unknown as THREE.Group;
   return { object: asGroup(scene), animations: (scene.animations ?? []) as THREE.AnimationClip[] };
 }

@@ -1426,6 +1426,7 @@ export const UUID_EVENT_TYPES = [
   'TRANSFERRED',  // Ownership transferred between accounts
   'DESTROYED',    // Item permanently destroyed
   'ARCHIVED',     // UUID moved to archive (superseded by upgrade)
+  'METADATA_UPDATED', // NFT metadata re-synced (no ownership change)
 ] as const;
 
 export type UUIDEventType = typeof UUID_EVENT_TYPES[number];
@@ -1464,6 +1465,15 @@ export const uuidLedger = pgTable("uuid_ledger", {
     recipeId?: string; // For crafting
     quantity?: number; // For stackable items
     validationHash?: string; // For anti-cheat verification
+    action?: string; // e.g. 'sync_nft_metadata', 'mint_island_nft'
+    previousState?: string | null;
+    newState?: string | null;
+    characterLevel?: number;
+    attributes?: unknown;
+    updatedAt?: string;
+    islandId?: string;
+    islandName?: string;
+    crossmintActionId?: string;
   }>(),
   
   // Timestamp
@@ -1566,7 +1576,7 @@ export const loreEntities = pgTable("lore_entities", {
   // Relationships
   relationships: jsonb("relationships").$type<Array<{
     targetId: string;
-    type: 'rival' | 'friend' | 'mentor' | 'student' | 'enemy' | 'ally';
+    type: 'rival' | 'friend' | 'mentor' | 'student' | 'enemy' | 'ally' | 'blood_brother';
     description?: string;
   }>>(),
   
@@ -1787,7 +1797,7 @@ export const playerMissionProgress = pgTable("player_mission_progress", {
   status: text("status").notNull().default('available').$type<MissionProgressStatus>(),
   
   // Progress tracking
-  objectivesCompleted: jsonb("objectives_completed").$type<Record<string, number>>().default(sql`'{}'::jsonb`), // objectiveId -> progress count
+  objectivesCompleted: jsonb("objectives_completed").$type<string[] | Record<string, number>>().default(sql`'{}'::jsonb`), // objectiveId -> progress count
   
   // Combat stats for this mission
   combatStats: jsonb("combat_stats").$type<{

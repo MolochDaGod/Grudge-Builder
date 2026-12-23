@@ -8,6 +8,22 @@ import AnimalSprite from "@/components/AnimalSprite";
 import { IslandCutscene } from "@/components/IslandCutscene";
 import { useCharacters } from "@/hooks/use-characters";
 import { fetchCurrentHomeIsland, type HomeIslandDto } from "@/lib/homeIslandApi";
+import {
+  type HomeIslandRegrowRegion,
+  type HomeIslandRegrowRegionId,
+} from '@shared/definitions/homeIslandSpec';
+
+const REGROW_REGION_IDS: readonly HomeIslandRegrowRegionId[] = ['forest_grove', 'quarry', 'beach_shells'];
+
+/** Keep only the canonical regrow region ids; the API types id/harvestZoneType loosely. */
+function normalizeRegrowRegions(
+  regions: NonNullable<HomeIslandDto['state']>['regrowRegions'],
+): HomeIslandRegrowRegion[] | undefined {
+  if (!regions) return undefined;
+  return regions
+    .filter((r) => REGROW_REGION_IDS.some((k) => k === r.id))
+    .map((r) => ({ ...r, regrow: true as const }) as HomeIslandRegrowRegion);
+}
 import { buildHomeDungeonUrl } from "@/lib/homeIslandDungeon";
 import { getIslandMapFallback, TERRAIN_ZONE_COLORS } from "@/lib/islandMapAssets";
 import {
@@ -1901,7 +1917,7 @@ export default function IslandPage() {
               window.location.href = buildHomeDungeonUrl(dungeonId, dungeonName);
             }}
             campPositionPercent={islandState?.campPosition ?? homeIslandDto?.state?.campPosition}
-            regrowRegions={homeIslandDto?.state?.regrowRegions}
+            regrowRegions={normalizeRegrowRegions(homeIslandDto?.state?.regrowRegions)}
           />
         </div>
       ) : (

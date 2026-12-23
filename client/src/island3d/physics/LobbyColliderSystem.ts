@@ -17,7 +17,7 @@ let bvhPatched = false;
 
 export function ensureBVHRaycast(): void {
   if (bvhPatched) return;
-  THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+  THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree as unknown as typeof THREE.BufferGeometry.prototype.computeBoundsTree;
   THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
   THREE.Mesh.prototype.raycast = acceleratedRaycast;
   bvhPatched = true;
@@ -116,7 +116,7 @@ export function buildWalkableColliderFromMeshes(
   const generator = new StaticGeometryGenerator(usable);
   generator.attributes = ['position'];
   const merged = generator.generate();
-  merged.boundsTree = new MeshBVH(merged, { setBoundingBox: true });
+  merged.boundsTree = new MeshBVH(merged, { setBoundingBox: true }) as unknown as THREE.BufferGeometry['boundsTree'];
 
   const colliderMesh = new THREE.Mesh(
     merged,

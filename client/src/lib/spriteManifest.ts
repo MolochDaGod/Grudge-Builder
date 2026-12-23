@@ -825,7 +825,8 @@ export function getEffectForAnimation(id: string, animState: AnimationState): Ef
     parry:      "attack_effect",
   };
   
-  const effectType = effectMap[animState];
+  const effectType = animState ? effectMap[animState] : undefined;
+  if (!effectType) return null;
   return unit.effects[effectType] || null;
 }
 

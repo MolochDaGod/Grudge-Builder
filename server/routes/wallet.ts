@@ -3,6 +3,7 @@
  */
 import type { Express, Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { verifyGrudgeJwt } from "../lib/grudgeJwt";
 import { storage } from "../storage";
 import {
   createLinkChallenge,
@@ -57,7 +58,7 @@ function requireAuth(req: Request, res: Response, next: NextFunction): void {
     return;
   }
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as { userId?: string; sub?: string };
+    const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId?: string; sub?: string };
     const userId = payload.userId || (payload.sub != null ? String(payload.sub) : null);
     if (!userId) {
       res.status(401).json({ error: "Authentication required" });
@@ -155,7 +156,8 @@ export function registerWalletRoutes(app: Express): void {
       const account = await requireAccount(req, res);
       if (!account) return;
       const linked = await listLinkedWallets(account.id);
-      const funding = linked.filter((w) => w.provider !== "trader" && w.label !== "trader_vault");
+      // Trader vaults are marked by label "trader_vault"; "trader" is not a linked-wallet provider.
+      const funding = linked.filter((w) => w.label !== "trader_vault");
       res.json({ linkedWallets: funding });
     } catch (e: any) {
       res.status(500).json({ error: e.message });

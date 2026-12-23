@@ -20,6 +20,7 @@ import {
 // kept independent so this file does not create a circular import).
 // ---------------------------------------------------------------------------
 import jwt from "jsonwebtoken";
+import { verifyGrudgeJwt } from "../../lib/grudgeJwt";
 
 const JWT_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET || "";
 
@@ -38,7 +39,7 @@ function decodeToken(req: Request): DevToolPayload | null {
 
   if (!token || !JWT_SECRET) return null;
   try {
-    return jwt.verify(token, JWT_SECRET) as DevToolPayload;
+    return verifyGrudgeJwt(token, JWT_SECRET) as DevToolPayload;
   } catch {
     return null;
   }

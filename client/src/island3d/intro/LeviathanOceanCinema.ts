@@ -1562,7 +1562,7 @@ export class LeviathanOceanCinema {
         }
         // Drop scale tracks whose keyframes peak above 20 (unit error)
         if (/\.scale$/.test(n) && 'values' in tr && Array.isArray((tr as THREE.KeyframeTrack).values)) {
-          const vals = (tr as THREE.KeyframeTrack).values as number[];
+          const vals = (tr as THREE.KeyframeTrack).values as ArrayLike<number>;
           let peak = 0;
           for (let i = 0; i < vals.length; i++) peak = Math.max(peak, Math.abs(vals[i]!));
           if (peak > 20) return false;
@@ -3620,7 +3620,7 @@ export class LeviathanOceanCinema {
     if (!hero) return;
 
     // Stop cast/walk — skeleton goes limp next
-    const hi = this.deckMages.indexOf(hero);
+    const hi = (this.deckMages as THREE.Object3D[]).indexOf(hero);
     if (hi >= 0) {
       this.mageDirectors[hi]?.freezeLimp();
       this.spineIk.get(`mage_${hi}`)?.setEnabled(false);

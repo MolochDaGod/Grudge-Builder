@@ -7,7 +7,7 @@ import { MessageCircle, Shield, ArrowLeft } from "lucide-react";
 import Layout from "@/components/Layout";
 import { TreatyChatPanel } from "@/components/grudge-token/TreatyChatPanel";
 import { useAccount } from "@/hooks/use-account";
-import { getCurrentUser, getSession } from "@/lib/grudgeBackend";
+import { getCurrentUser, getSession, getToken } from "@/lib/grudgeBackend";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,7 @@ export default function TreatyPage() {
   const { account, loading } = useAccount();
   const user = getCurrentUser();
   const session = getSession();
-  const signedIn = !!(session?.token || account?.id);
+  const signedIn = !!(getToken() || session || account?.id);
   const grudgeId = user?.grudgeId || account?.grudgeId || null;
 
   return (

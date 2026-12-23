@@ -112,6 +112,10 @@ export class CampUnitSystem {
     this.onProfessionCraft = opts.onProfessionCraft;
   }
 
+  setGetEnemies(fn: () => CombatTarget[]): void {
+    this.getEnemies = fn;
+  }
+
   setAllyManager(m: AllyManager | null): void {
     this.allyManager = m;
   }

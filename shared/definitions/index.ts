@@ -8,7 +8,32 @@ export * from "./dungeons";
 export * from "./tier0Items";
 export * from "./t0WeaponVisuals";
 export * from "./raceElementStaffs";
-export * from "./weaponArsenal";
+// weaponArsenal.WeaponType ('polearm', no 'spear'/'fist') differs from types.WeaponType,
+// which stays the barrel's WeaponType. Import the arsenal variant from "./weaponArsenal".
+export {
+  type ElementType,
+  type WeaponHand,
+  type WeaponAbility,
+  type WeaponPassive,
+  type WeaponArsenal,
+  type TierProgression,
+  type TierStats,
+  type TierStatBonuses,
+  TIER_STAT_BONUSES,
+  T0_TIER_STATS,
+  STANDARD_TIER_PROGRESSION,
+  BLOODFEUD_BLADE,
+  WEAPON_ARSENAL,
+  type WeaponStatsAtTier,
+  getWeaponStatsAtTier,
+  getUnlockedPassives,
+  getAbilityDamageAtTier,
+  getTierStatBonuses,
+  hasPassivesUnlocked,
+  getTierUnlockDescription,
+  type T0AbilityRestrictions,
+  getAbilityRestrictionsForTier,
+} from "./weaponArsenal";
 export * from "./weaponPrefabCatalog";
 export * from "./weaponTierVisuals";
 // warlordsEntityPrefabs — file not present; do not re-export (breaks Vite import-analysis)
@@ -24,7 +49,22 @@ export * from "./homeIslandMountain";
 export * from "./homeIslandNodeRules";
 export * from "./ultimateFantasyRtsCatalog";
 export * from "./ultimateFantasyRtsBuildPieces";
-export * from "./medievalBattleScene";
+// medievalBattleScene.WarFactionId ('crimson' | 'azure' | ...) and its areFactionsHostile
+// differ from factionHeroCampaign / lore; those keep the barrel names. Import the battle-scene
+// variants from "./medievalBattleScene".
+export {
+  MEDIEVAL_BATTLE_SCENE_VERSION,
+  MEDIEVAL_BATTLE_LOCAL_PATH,
+  MEDIEVAL_BATTLE_CDN_PATH,
+  type BattleSceneLayer,
+  type WarRole,
+  type WarUnitArchetype,
+  PG_MAT_TO_ARCHETYPE,
+  archetypeForPgMat,
+  classifyBattleNodeName,
+  parsePgMatId,
+  WAR_SCENE_DEFAULTS,
+} from "./medievalBattleScene";
 export * from "./mapRegistry";
 export * from "./skydomeCatalog";
 export * from "./assassinationGroundsMap";

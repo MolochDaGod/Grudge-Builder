@@ -31,7 +31,7 @@ export interface DiscoveredAsset {
 export interface DiscoveredGame {
   id: string;
   name: string;
-  engine: "grudgedot" | "godot" | "threejs" | "phaser" | "vite-web" | "html5" | "unknown";
+  engine: "grudgedot" | "godot" | "threejs" | "phaser" | "vite-web" | "html5" | "grudgedev" | "unknown";
   projectPath: string;
   configFile: string;
   description?: string;

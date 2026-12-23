@@ -322,3 +322,11 @@ export function batchGenerateUUIDs(items: Array<{
 // Export max counter value for documentation
 export const MAX_COUNTER_6_DIGIT = Math.pow(36, 6); // 2,176,782,336
 export const MAX_COUNTER_7_DIGIT = Math.pow(36, 7); // 78,364,164,096
+
+/** Tier text ("t2", "2", 2) -> number; null/unknown -> undefined. Used for ledger metadata.previousTier. */
+export function parseTierNumber(tier: string | number | null | undefined): number | undefined {
+  if (tier === null || tier === undefined || tier === "") return undefined;
+  if (typeof tier === "number") return Number.isFinite(tier) ? tier : undefined;
+  const n = Number(String(tier).trim().replace(/^t/i, ""));
+  return Number.isFinite(n) ? n : undefined;
+}

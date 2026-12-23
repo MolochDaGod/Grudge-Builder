@@ -105,7 +105,7 @@ export function registerTreatyDiscordRoutes(app: Express): void {
       const social = await listTreatySocial(accountId);
       const pending = [...social.pendingIncoming, ...social.pendingOutgoing];
       const resolved = matchByPrefix(
-        pending.map((f) => ({ id: f.id, ...f })),
+        pending.map((f) => ({ ...f })),
         requestId,
       );
       if (!resolved) {
