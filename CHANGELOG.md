@@ -15,6 +15,7 @@ Notable changes to Grudge-Builder (newest first).
     - Phantom browser SDK v2: `providerType` replaced by `providers`.
     - `METADATA_UPDATED` added to `UUID_EVENT_TYPES`.
     - Treaty signed-in check now uses `getToken()`.
+  - Added `server/ai/gruda-ai-router/server/ai-router.d.mts` (default export typed as Express `Router`) so a clean checkout type-checks; without it CI reports TS7016 on `server/routes.ts`.
   - Behavior-neutral cleanups: dead `service` literal on island-server `/` (always overwritten by status), dead `provider !== "trader"` comparison (trader vaults are marked by label).
 - **JWT issuer/audience check (permissive)**, same policy as grudge-backend PR #8. New `server/lib/grudgeJwt.ts`; every server `jwt.verify` call goes through `verifyGrudgeJwt`.
   - A present `iss` must equal `GRUDGE_JWT_ISSUER` (default `https://id.grudge-studio.com`).
