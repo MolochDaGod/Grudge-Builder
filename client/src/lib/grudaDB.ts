@@ -681,6 +681,13 @@ export interface GrudaResourceNode {
 // EXPORTS — populated by ObjectStore sync
 // ==========================================
 
+const GRUDA_RARITIES: GrudaItem['rarity'][] = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+function normalizeRarity(value: unknown): GrudaItem['rarity'] | undefined {
+  if (typeof value !== 'string') return undefined;
+  const key = value.trim().toLowerCase();
+  return GRUDA_RARITIES.find((r) => r.toLowerCase() === key);
+}
+
 export let ITEMS: GrudaItem[] = [];
 export let RECIPES: GrudaRecipe[] = [];
 export let RESOURCE_NODES: GrudaResourceNode[] = [];
@@ -710,7 +717,7 @@ export async function syncItemsFromObjectStore(
         name: item.name,
         type: item.type || item.category || 'Weapon',
         slot: item.subCategory,
-        rarity: item.tierLabel || (item.tier >= 7 ? 'Legendary' : item.tier >= 5 ? 'Epic' : item.tier >= 3 ? 'Rare' : 'Common'),
+        rarity: normalizeRarity(item.rarity) ?? (item.tier >= 7 ? 'Legendary' : item.tier >= 5 ? 'Epic' : item.tier >= 3 ? 'Rare' : item.tier >= 2 ? 'Uncommon' : 'Common'),
         tier: item.tier || 1,
         stats: item.stats || {},
         effects: item.abilities || item.passives || [],
@@ -739,14 +746,14 @@ export async function syncItemsFromObjectStore(
         name: a.name,
         type: 'Artifact',
         slot: 'mainhand',
-        rarity: 'Legendary',
+        rarity: 'Legendary' as const,
         tier: 8,
         stats: a.stats || {},
         effects: [...(a.abilities || []), ...(a.passives || [])],
         image: resolveIconUrl(a.iconUrl, { category: a.artifactType, type: 'artifact', name: a.name }) || '',
         description: a.description || a.desc || '',
         buyPrice: 0,
-        craftingProfession: null,
+        craftingProfession: undefined,
         weaponType: a.artifactType || 'artifact',
       })));
       console.debug('[grudaDB] Synced', visible.length, 'artifacts from ObjectStore master-artifacts.json (of', osArtifacts.length, 'total)');

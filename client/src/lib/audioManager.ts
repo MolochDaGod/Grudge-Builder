@@ -27,6 +27,7 @@ export const BGM_TRACKS = {
   ocean: assetUrl("/audio/music/beach-vibes.ogg"),
   dungeon: assetUrl("/audio/music/temple-puzzle.ogg"),
   dawn: assetUrl("/audio/music/refreshing-dawn.ogg"),
+  silents: assetUrl("/audio/music/soundssilents.mp3"),
 } as const;
 
 export const SFX = {

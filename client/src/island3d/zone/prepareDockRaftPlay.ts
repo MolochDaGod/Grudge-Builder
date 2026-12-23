@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import {
   tagBossArenaMesh,
   colliderRoleForArenaLayer,
-  type BossArenaLayer,
 } from '@shared/definitions/bossArenaPlay';
 import {
   plantBossArenaSi,
@@ -81,7 +80,7 @@ export function prepareDockRaftPlay(opts: {
     }
     if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
     const layer = classifyDockRaftMesh(label, meshLocalSize(obj));
-    tagBossArenaMesh(obj, layer as BossArenaLayer);
+    tagBossArenaMesh(obj, layer);
     layerCounts[layer] = (layerCounts[layer] ?? 0) + 1;
 
     if (layer === 'dock' || layer === 'deck') {
@@ -119,8 +118,8 @@ export function prepareDockRaftPlay(opts: {
   if (opts.physics) {
     opts.visual.updateMatrixWorld(true);
     for (const mesh of solids) {
-      const layer = mesh.userData.bossArenaLayer as BossArenaLayer;
-      const role = colliderRoleForArenaLayer(layer === 'dock' || layer === 'deck' ? 'terrain' : layer);
+      const layer = mesh.userData.bossArenaLayer as DockRaftLayer | undefined;
+      const role = colliderRoleForArenaLayer(layer);
       if (!role) continue;
       const tris = meshTriangleCount(mesh);
       if (tris <= 0 || tris > RAPIER_TRI_BUDGET) continue;

@@ -173,5 +173,5 @@ export async function loadLobbyPolyHavenMaterials(
   );
 
   console.info('[PolyHaven] Lobby layers loaded from', 'https://polyhaven.com/textures');
-  return Object.fromEntries(entries) as LobbyMaterialSet;
+  return Object.fromEntries(entries) as unknown as LobbyMaterialSet;
 }

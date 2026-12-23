@@ -289,7 +289,7 @@ export async function loadMasterWeaponSkillsCatalog(
         console.info(
           `[weaponSkills] loaded master v${catalog.version} types=${byId.size} skills=${catalog.totalSkills} from ${base}`,
         );
-        return cache;
+        return cache as WeaponSkillsCache;
       } catch (e) {
         lastErr = e;
       }

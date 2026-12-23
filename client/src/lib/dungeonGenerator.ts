@@ -514,7 +514,7 @@ export function dungeonToTiledFormat(dungeon: GeneratedDungeon): TiledMapFormat 
         height: 16,
         properties: {
           monsterId: entity.monster.id,
-          sprite: entity.monster.spriteKey || entity.monster.id
+          sprite: entity.monster.spriteSet || entity.monster.id
         }
       });
     }
