@@ -49,6 +49,12 @@ import {
 } from "lucide-react";
 import { CLASS_SKILL_TREES, type ClassSkillTree, type ClassSkillChoice } from "@shared/definitions/classSkillTrees";
 import { SPELL_ANIMATIONS, type SpellAnimation } from "@shared/definitions/spellAnimations";
+
+/** Optional per-frame pixel size; older catalog rows omit it and the sheet is divided evenly. */
+function spellFrameSize(spell: SpellAnimation): { width?: number; height?: number } {
+  const s = spell as SpellAnimation & { frameWidth?: number; frameHeight?: number };
+  return { width: s.frameWidth, height: s.frameHeight };
+}
 import {
   EFFECT_PRESETS, 
   WEAPON_CATEGORIES,
@@ -129,8 +135,8 @@ function AnimatedSpellPreview({
     if (!ctx) return;
     
     const img = imageRef.current;
-    const frameWidth = spell.frameWidth || img.width / spell.frameCount;
-    const frameHeight = spell.frameHeight || img.height;
+    const frameWidth = spellFrameSize(spell).width || img.width / spell.frameCount;
+    const frameHeight = spellFrameSize(spell).height || img.height;
     const fps = spell.fps || 12;
     const interval = 1000 / fps;
     

@@ -578,8 +578,6 @@ function Island3DPlayPage() {
       ? 'Pirate Open World · Boats · Build · Harvest · Combat · Grudge6'
       : mode === 'zone'
         ? `Zone — ${activeSector?.name || sectorId}${heroName ? ` · ${heroName}` : ''}`
-        : mode === 'lobby'
-          ? `Lobby — ${lobbyMapId}`
           : useAccountIsland && homeIsland?.name
             ? `Home Island: ${homeIsland.name}`
             : `Home Island · Generative · ${preset.label}`;

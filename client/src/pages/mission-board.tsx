@@ -57,7 +57,7 @@ interface MissionProgress {
   acceptedAt: number | null;
 }
 
-const MissionTypeIcon: Record<string, React.ElementType> = {
+const MissionTypeIcon: Record<string, React.ComponentType<{ className?: string }>> = {
   story: Crown,
   side: Scroll,
   daily: Star,

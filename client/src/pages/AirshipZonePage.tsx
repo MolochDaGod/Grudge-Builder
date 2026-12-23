@@ -45,7 +45,7 @@ export default function AirshipZonePage() {
   const mountRef = useRef<HTMLDivElement>(null);
   const zoneRef = useRef<AirshipSoloZone | null>(null);
   const [, setLocation] = useLocation();
-  const { characters, loading: rosterLoading } = useCharacters('warlords');
+  const { characters, loading: rosterLoading } = useCharacters();
 
   const [phase, setPhase] = useState<AirshipZonePhase>('loading');
   const [prompt, setPrompt] = useState<string | null>('Loading airship zone…');

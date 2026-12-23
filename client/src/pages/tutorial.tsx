@@ -707,8 +707,11 @@ export default function TutorialPage() {
             },
             onChunkDestroyed: () => {
               setChunkHits(null);
-              engine.character.disableTutorialInjuredMode();
-              void engine.character.reloadWeaponAnimations('unarmed');
+              const character = engine.character;
+              if (character) {
+                character.disableTutorialInjuredMode();
+                void character.reloadWeaponAnimations('unarmed');
+              }
               segmentPhaseRef.current = 'walk_forward';
               setSegmentPhase('walk_forward');
               setAllyMessage(

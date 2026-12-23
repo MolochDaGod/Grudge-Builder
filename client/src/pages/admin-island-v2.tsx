@@ -675,15 +675,15 @@ export default function AdminIslandV2Page() {
                       <>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Camera X:</span>
-                          <span>{Math.round(engine.camera.x)}</span>
+                          <span>{Math.round(engine.camera.getState().x)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Camera Y:</span>
-                          <span>{Math.round(engine.camera.y)}</span>
+                          <span>{Math.round(engine.camera.getState().y)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Zoom:</span>
-                          <span>{engine.camera.zoom.toFixed(2)}</span>
+                          <span>{engine.camera.getState().zoom.toFixed(2)}</span>
                         </div>
                       </>
                     )}

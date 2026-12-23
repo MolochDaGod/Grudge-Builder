@@ -481,7 +481,7 @@ export default function WalletPage() {
       {/* Escrowed NFTs — claim section */}
       <EscrowClaimSection
         hasWallet={!!walletStatus?.hasWallet}
-        walletConfig={walletConfig}
+        walletConfig={walletConfig ?? { network: 'devnet' }}
         queryClient={queryClient}
       />
 

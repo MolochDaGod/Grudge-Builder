@@ -25,7 +25,7 @@ export default function EditorPage() {
   const [code, setCode] = useState(EDITOR_TEMPLATES[0].getFiles().src.directory["main.js"].file.contents);
   const [terminalOutput, setTerminalOutput] = useState<string[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState(EDITOR_TEMPLATES[0].id);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>(EDITOR_TEMPLATES[0].id);
   const [showTerminal, setShowTerminal] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
   const [activeFile, setActiveFile] = useState("src/main.js");

@@ -73,10 +73,8 @@ export default function GameCharacterPage() {
     if (!character) return null;
     try {
       return calculateDerivedStats(
-        character.raceId,
-        character.classId,
         character.attributes as Record<string, number>,
-        character.level,
+        character.classId,
       );
     } catch { return null; }
   }, [character]);
