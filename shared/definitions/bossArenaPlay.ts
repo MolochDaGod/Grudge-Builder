@@ -9,6 +9,7 @@ import {
   tagSurfaceMesh,
   type WorldSurfaceLayer,
 } from './worldSurfaceLayers';
+import type { DockRaftLayer } from './dockRaftTestMap';
 
 /** Playable XZ band (metres). Author SI stays; only 100× / tiny maps are rescaled. */
 export const BOSS_ARENA_SIZE = {
@@ -77,9 +78,9 @@ export function classifyBossArenaMesh(label: string, size?: { x: number; y: numb
 }
 
 export function colliderRoleForArenaLayer(
-  layer: BossArenaLayer,
+  layer: BossArenaLayer | DockRaftLayer | undefined,
 ): 'ground' | 'wall' | 'ice' | 'sensor_trigger' | null {
-  if (layer === 'ignore') return null;
+  if (layer === 'ignore' || layer === undefined) return null;
   if (layer === 'water') return 'sensor_trigger';
   if (layer === 'column' || layer === 'building') return 'wall';
   if (layer === 'lava') return 'sensor_trigger';
@@ -97,7 +98,7 @@ export interface ArenaSizeResult {
 /**
  * Plant min.y ≈ 0. Scale only if the XZ span is outside the playable SI band.
  */
-export function decideArenaScale(xzM: number, targetExtentM = BOSS_ARENA_SIZE.xzTargetM): ArenaSizeResult {
+export function decideArenaScale(xzM: number, targetExtentM: number = BOSS_ARENA_SIZE.xzTargetM): ArenaSizeResult {
   const xz = Math.max(0.01, xzM);
   if (xz >= BOSS_ARENA_SIZE.xzCmAsM) {
     return { scale: 0.01, xzM: xz * 0.01, yM: 0, planted: true, reason: 'cm_as_m' };
@@ -115,7 +116,7 @@ export function decideArenaScale(xzM: number, targetExtentM = BOSS_ARENA_SIZE.xz
 
 export function tagBossArenaMesh(
   obj: { userData: Record<string, unknown> },
-  layer: BossArenaLayer,
+  layer: BossArenaLayer | DockRaftLayer,
 ): void {
   obj.userData.grudgeLayer = layer;
   obj.userData.bossArenaLayer = layer;

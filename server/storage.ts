@@ -1880,7 +1880,7 @@ export class DatabaseStorage implements IStorage {
   async createMission(mission: InsertMission): Promise<Mission> {
     const [created] = await db
       .insert(missions)
-      .values(mission)
+      .values(mission as typeof missions.$inferInsert)
       .returning();
     return created;
   }
@@ -1888,7 +1888,7 @@ export class DatabaseStorage implements IStorage {
   async updateMission(id: string, updates: Partial<InsertMission>): Promise<Mission> {
     const [updated] = await db
       .update(missions)
-      .set(updates)
+      .set(updates as Partial<typeof missions.$inferInsert>)
       .where(eq(missions.id, id))
       .returning();
     return updated;
@@ -1926,7 +1926,7 @@ export class DatabaseStorage implements IStorage {
   async createStoryArc(arc: InsertStoryArc): Promise<StoryArc> {
     const [created] = await db
       .insert(storyArcs)
-      .values(arc)
+      .values(arc as typeof storyArcs.$inferInsert)
       .returning();
     return created;
   }
@@ -1963,7 +1963,7 @@ export class DatabaseStorage implements IStorage {
   async createCombatChallenge(challenge: InsertCombatChallenge): Promise<CombatChallenge> {
     const [created] = await db
       .insert(combatChallenges)
-      .values(challenge)
+      .values(challenge as typeof combatChallenges.$inferInsert)
       .returning();
     return created;
   }
@@ -2003,7 +2003,7 @@ export class DatabaseStorage implements IStorage {
   async updateMissionProgress(id: string, updates: Partial<InsertPlayerMissionProgress>): Promise<PlayerMissionProgress> {
     const [updated] = await db
       .update(playerMissionProgress)
-      .set({ ...updates, updatedAt: Date.now() })
+      .set({ ...updates, updatedAt: Date.now() } as Partial<typeof playerMissionProgress.$inferInsert>)
       .where(eq(playerMissionProgress.id, id))
       .returning();
     return updated;
@@ -2088,7 +2088,7 @@ export class DatabaseStorage implements IStorage {
   async createGeneratedContent(content: InsertGeneratedContent): Promise<GeneratedContent> {
     const [created] = await db
       .insert(generatedContent)
-      .values(content)
+      .values(content as typeof generatedContent.$inferInsert)
       .returning();
     return created;
   }
@@ -2297,7 +2297,7 @@ export class DatabaseStorage implements IStorage {
 
     const [logged] = await db
       .insert(uuidLedger)
-      .values(event)
+      .values(event as typeof uuidLedger.$inferInsert)
       .returning();
     
     if (!existingCache) {
@@ -2318,7 +2318,7 @@ export class DatabaseStorage implements IStorage {
           itemTier: event.itemTier,
           eventCount: 1,
           lastEventType: event.eventType,
-        })
+        } as typeof uuidValidationCache.$inferInsert)
         .onConflictDoNothing();
     } else {
       // Update existing cache
@@ -2392,7 +2392,7 @@ export class DatabaseStorage implements IStorage {
         .from(uuidLedger)
         .where(and(...conditions))
         .orderBy(desc(uuidLedger.createdAt))
-        .limit(options.limit || 100);
+        .limit(options.limit || 100) as typeof query;
     }
 
     return await query;
@@ -2412,7 +2412,7 @@ export class DatabaseStorage implements IStorage {
       .set({
         ...updates,
         updatedAt: Date.now(),
-      })
+      } as Partial<typeof uuidValidationCache.$inferInsert>)
       .where(eq(uuidValidationCache.grudgeUuid, grudgeUuid))
       .returning();
     
@@ -2487,7 +2487,7 @@ export class DatabaseStorage implements IStorage {
     const { worldZones } = await import("@shared/schema");
     const existing = await this.getWorldZone(data.zoneX, data.zoneY);
     if (existing) {
-      const [updated] = await db.update(worldZones).set({ ...data, updatedAt: Date.now() }).where(eq(worldZones.id, existing.id)).returning();
+      const [updated] = await db.update(worldZones).set({ ...data, updatedAt: Date.now() } as Partial<typeof worldZones.$inferInsert>).where(eq(worldZones.id, existing.id)).returning();
       return updated;
     }
     const [created] = await db.insert(worldZones).values(data as any).returning();
@@ -2524,7 +2524,7 @@ export class DatabaseStorage implements IStorage {
     const { characterNFTs } = await import("@shared/schema");
     const [updated] = await db
       .update(characterNFTs)
-      .set({ ...updates, updatedAt: Date.now() })
+      .set({ ...updates, updatedAt: Date.now() } as Partial<typeof characterNFTs.$inferInsert>)
       .where(eq(characterNFTs.characterId, characterId))
       .returning();
     return updated;
@@ -2550,7 +2550,7 @@ export class DatabaseStorage implements IStorage {
     const { islandNFTs } = await import("@shared/schema");
     const [updated] = await db
       .update(islandNFTs)
-      .set({ ...updates, updatedAt: Date.now() })
+      .set({ ...updates, updatedAt: Date.now() } as Partial<typeof islandNFTs.$inferInsert>)
       .where(eq(islandNFTs.islandId, islandId))
       .returning();
     return updated;

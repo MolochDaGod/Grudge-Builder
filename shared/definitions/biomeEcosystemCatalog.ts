@@ -167,7 +167,7 @@ export interface BiomeEcosystem {
   treeCdn: string[];
   rockVariants: string[];
   /** Exactly 5 land animal types */
-  animals: [string, string, string, string, string];
+  animals: string[];
   /** Fish from water nodes (subset of FISH_NODE_SPECIES, always 10 available globally) */
   fishPool: readonly string[];
   groundPbr: string;

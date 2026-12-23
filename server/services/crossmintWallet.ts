@@ -337,6 +337,7 @@ export class CrossmintWalletService {
       accountId?: string | null;
       grudgeId?: string | null;
       grudgeCode?: string | null;
+      custody?: string | null;
     },
   ): Promise<CrossmintMintResponse | null> {
     if (!this.apiKey) {
@@ -409,6 +410,7 @@ export class CrossmintWalletService {
       accountId?: string | null;
       grudgeId?: string | null;
       grudgeCode?: string | null;
+      custody?: string | null;
     },
   ): Promise<CrossmintMintResponse | null> {
     if (!this.apiKey) {

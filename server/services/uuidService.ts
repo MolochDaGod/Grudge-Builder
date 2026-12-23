@@ -6,6 +6,7 @@
  */
 
 import {
+  parseTierNumber,
   generateGrudgeUUID,
   parseGrudgeUUID,
   getSlotCode,
@@ -328,7 +329,7 @@ export class UUIDService {
       outputUuid: newResult.grudgeUuid,
       sourceType: "craft",
       sourceRef: `upgrade_to_${newResult.grudgeUuid}`,
-      metadata: { previousTier: cache.itemTier },
+      metadata: { previousTier: parseTierNumber(cache.itemTier) },
     });
 
     return {

@@ -76,7 +76,7 @@ export function sanitizeMotionFrames(
 
     for (const [key, raw] of Object.entries(src)) {
       // Reject obvious position-style 3-vectors as bone keys
-      if (Array.isArray(raw) && raw.length === 3) {
+      if (Array.isArray(raw) && (raw.length as number) === 3) {
         warnings.push(`Dropped position-like key "${key}" (rigid/skin safety)`);
         sanitized = true;
         continue;

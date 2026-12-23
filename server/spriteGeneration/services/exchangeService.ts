@@ -1,5 +1,5 @@
-import { storage } from '../storage';
-import { db } from '../db';
+import { storage } from '../../storage';
+import { db } from '../../db';
 import { accounts } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
 

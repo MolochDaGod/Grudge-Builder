@@ -218,6 +218,18 @@ export const CAMP_BUILDING_UNIT_BUFFS: Record<CampUpgradeKind, CampBuildingUnitB
     maxHpBonus: 10,
     description: 'Defensive stance AI and armor.',
   },
+  trap: {
+    kind: 'trap',
+    label: 'Trap',
+    aiAbilityMult: 1.0,
+    harvestRateMult: 1.0,
+    harvestYieldMult: 1.0,
+    equipT0Weapons: false,
+    armorBonus: 0,
+    weaponSkillUsage: false,
+    maxHpBonus: 0,
+    description: 'Perimeter trap that hinders attackers; no unit stat bonus.',
+  },
 };
 
 export interface AggregatedCampUnitBuffs {

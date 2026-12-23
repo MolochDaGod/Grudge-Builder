@@ -151,7 +151,7 @@ let supplyCache: {
 export async function getGbuxSupply() {
   const now = Date.now();
   if (supplyCache && now - supplyCache.at < 30_000) return supplyCache.data;
-  const rpcs = [process.env.SOLANA_RPC_URL, "https://api.mainnet-beta.solana.com"].filter(Boolean);
+  const rpcs = [process.env.SOLANA_RPC_URL, "https://api.mainnet-beta.solana.com"].filter((u): u is string => Boolean(u));
   let last = "getTokenSupply failed";
   for (const rpc of [...new Set(rpcs)]) {
     try {

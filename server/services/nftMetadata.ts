@@ -61,7 +61,7 @@ export async function uploadImageToStorage(
         'X-Upload-Path': `nft/${filename}`,
         'Authorization': `Bearer ${process.env.OBJECT_STORAGE_TOKEN || ''}`,
       },
-      body: buffer,
+      body: new Uint8Array(buffer),
     });
     if (uploadRes.ok) {
       const result = await uploadRes.json().catch(() => ({}));
