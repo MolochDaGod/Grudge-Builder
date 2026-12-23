@@ -299,7 +299,7 @@ app.get("/", (_req, res) => {
 </body></html>`);
   } else {
     res.json({
-      service: "grudge-world-server",
+      // service comes from status ("island-server"); the old literal here was always overwritten
       ...status,
       game: "https://grudgewarlords.com",
       docs: { health: "/health", status: "/status" },

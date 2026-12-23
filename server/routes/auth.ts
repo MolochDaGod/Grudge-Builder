@@ -26,10 +26,10 @@ import type { Express, Request, Response } from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db";
-import { users, accounts, telegramLinks } from "@shared/schema";
-import { users, accounts, characters } from "@shared/schema";
+import { users, accounts, characters, telegramLinks } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import jwt from "jsonwebtoken";
+import { verifyGrudgeJwt } from "../lib/grudgeJwt";
 import crypto from "node:crypto";
 import { storage } from "../storage";
 import { buildScopedProfile } from "../lib/scopedProfile";
@@ -471,7 +471,7 @@ function trySessionUserId(req: Request): string | null {
   if (!token) return null;
   if (!token || !JWT_SECRET) return null;
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as { userId?: string; sub?: string };
+    const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId?: string; sub?: string };
     return payload.userId || (payload.sub != null ? String(payload.sub) : null);
   } catch {
     return null;
@@ -761,7 +761,7 @@ export function registerAuthRoutes(app: Express) {
     }
 
     try {
-      const payload = jwt.verify(token, JWT_SECRET) as {
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as {
         userId?: string;
         grudgeId?: string;
         username?: string;
@@ -1035,7 +1035,7 @@ export function registerAuthRoutes(app: Express) {
       if (!session || !JWT_SECRET) {
         return res.status(401).json({ success: false, error: "Not authenticated" });
       }
-      const payload = jwt.verify(session, JWT_SECRET) as { userId?: string };
+      const payload = verifyGrudgeJwt(session, JWT_SECRET) as { userId?: string };
       if (!payload.userId) {
         return res.status(401).json({ success: false, error: "Not authenticated" });
       }
@@ -1191,7 +1191,7 @@ export function registerAuthRoutes(app: Express) {
       if (!token) return res.status(401).json({ success: false, error: "Not authenticated" });
       if (!JWT_SECRET) return res.status(500).json({ success: false, error: "Authentication not configured" });
 
-      const payload = jwt.verify(token, JWT_SECRET) as { userId: string };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId: string };
       const { username, email, displayName: bodyDisplay } = req.body as {
         username?: string;
         email?: string;
@@ -1271,7 +1271,7 @@ export function registerAuthRoutes(app: Express) {
       if (!token) return res.status(401).json({ error: "Authentication required" });
       if (!JWT_SECRET) return res.status(500).json({ error: "Authentication not configured" });
 
-      const payload = jwt.verify(token, JWT_SECRET) as { userId: string; grudgeId?: string };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId: string; grudgeId?: string };
       const audience = (req.body?.audience as string) || "";
       if (!audience || !/^https?:\/\//i.test(audience)) {
         return res.status(400).json({ error: "Valid audience URL required" });
@@ -1321,7 +1321,7 @@ export function registerAuthRoutes(app: Express) {
       if (!token) return res.status(401).json({ success: false, error: "Authentication required" });
       if (!JWT_SECRET) return res.status(500).json({ success: false, error: "Authentication not configured" });
 
-      const payload = jwt.verify(token, JWT_SECRET) as {
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as {
         userId?: string;
         grudgeId?: string;
         username?: string;
@@ -1382,7 +1382,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(500).json({ error: "Authentication not configured" });
       }
 
-      const payload = jwt.verify(token, JWT_SECRET) as {
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as {
         userId?: string;
         grudgeId?: string;
         username?: string;
@@ -1432,7 +1432,7 @@ export function registerAuthRoutes(app: Express) {
     }
 
     try {
-      const decoded = jwt.verify(launchToken, JWT_SECRET) as {
+      const decoded = verifyGrudgeJwt(launchToken, JWT_SECRET) as {
         type?: string;
         userId?: string;
         grudgeId?: string;
@@ -1901,7 +1901,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(500).json({ success: false, valid: false, error: "Authentication not configured" });
       }
 
-      const payload = jwt.verify(token, JWT_SECRET) as any;
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as any;
       res.json({
         success: true,
         valid: true,
@@ -1925,7 +1925,7 @@ export function registerAuthRoutes(app: Express) {
       if (!token) return res.status(401).json({ success: false, error: "Auth required" });
       if (!JWT_SECRET) return res.status(500).json({ success: false, error: "Authentication not configured" });
 
-      const payload = jwt.verify(token, JWT_SECRET) as { userId?: string; grudgeId?: string };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId?: string; grudgeId?: string };
       if (!payload.userId) return res.status(401).json({ success: false, error: "Invalid token" });
 
       const puterUuid = (req.body?.puterUuid || req.body?.puterId) as string | undefined;
@@ -2013,7 +2013,7 @@ export function registerAuthRoutes(app: Express) {
       if (!token) return res.status(401).json({ success: false, error: "No token" });
       if (!JWT_SECRET) return res.status(500).json({ success: false, error: "Authentication not configured" });
 
-      const payload = jwt.verify(token, JWT_SECRET) as { userId?: string };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId?: string };
       if (!payload.userId) return res.status(401).json({ success: false, error: "Invalid token" });
 
       const profile = await buildScopedProfile(payload.userId, { mask: true });
@@ -2312,7 +2312,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(500).json({ success: false, error: "Authentication not configured" });
       }
 
-      const payload = jwt.verify(token, JWT_SECRET) as any;
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as any;
       const userId = payload.userId;
 
       let [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -2539,7 +2539,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(500).json({ success: false, error: "Authentication not configured" });
       }
 
-      const payload = jwt.verify(token, JWT_SECRET) as { userId: string };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId: string };
       const { code } = req.body as { code?: string };
       
       if (!code || typeof code !== 'string') {
@@ -2625,7 +2625,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(500).json({ success: false, error: "Authentication not configured" });
       }
 
-      const payload = jwt.verify(token, JWT_SECRET) as { userId: string };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId: string };
       const [user] = await db.select().from(users).where(eq(users.id, payload.userId)).limit(1);
       
       if (!user) {

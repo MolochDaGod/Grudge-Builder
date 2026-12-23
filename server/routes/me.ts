@@ -5,6 +5,7 @@
  */
 import type { Express, Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { verifyGrudgeJwt } from "../lib/grudgeJwt";
 import { storage } from "../storage";
 import { getWalletOverview, listLinkedWallets } from "../services/walletAccess";
 import type { AccountInventoryItem } from "@shared/schema";
@@ -42,7 +43,7 @@ function requireSession(req: Request, res: Response, next: NextFunction): void {
     return;
   }
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as { userId?: string; sub?: string };
+    const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId?: string; sub?: string };
     const userId = payload.userId || (payload.sub != null ? String(payload.sub) : null);
     if (!userId) {
       res.status(401).json({ error: "Not authenticated" });

@@ -21,6 +21,7 @@
  */
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { verifyGrudgeJwt } from "./lib/grudgeJwt";
 import {
   readEnvSecret,
   getJwtSecret,
@@ -84,7 +85,7 @@ function verifyAuthToken(token: string): AuthPayload | null {
   if (!jwtSecretsConfigured()) return null;
   for (const secret of jwtVerifyCandidates()) {
     try {
-      return jwt.verify(token, secret, { algorithms: JWT_VERIFY_ALGORITHMS }) as AuthPayload;
+      return verifyGrudgeJwt(token, secret, { algorithms: JWT_VERIFY_ALGORITHMS }) as AuthPayload;
     } catch {
       /* try next candidate */
     }

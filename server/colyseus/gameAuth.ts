@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { verifyGrudgeJwt } from "../lib/grudgeJwt";
 import { ServerError } from '@colyseus/core';
 import { storage } from '../storage';
 
@@ -7,7 +8,7 @@ export async function authenticateGameJoin(token: string | undefined, options: R
   const secrets = [process.env.SESSION_SECRET, process.env.JWT_SECRET, process.env.GRUDGE_JWT_SECRET].map(s => s?.trim()).filter(Boolean) as string[];
   let claims: jwt.JwtPayload | undefined;
   for (const secret of secrets) {
-    try { const value = jwt.verify(token || '', secret, { algorithms: ['HS256'] }); if (typeof value !== 'string') { claims = value; break; } } catch { /* try configured session key */ }
+    try { const value = verifyGrudgeJwt(token || '', secret, { algorithms: ['HS256'] }); if (typeof value !== 'string') { claims = value; break; } } catch { /* try configured session key */ }
   }
   const userId = claims?.userId || claims?.sub || claims?.id || claims?.grudgeId;
   if (!userId) throw new ServerError(401, 'Sign in with Grudge ID to join multiplayer.');

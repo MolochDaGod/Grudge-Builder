@@ -247,7 +247,7 @@ export function TutorialMainPanel(props: TutorialMainPanelProps) {
                 <div className="flex flex-wrap gap-2">
                   {classHotbar.map((s) => (
                     <div
-                      key={s.id}
+                      key={s.skillId ?? `${s.kind}-${s.index}`}
                       title={s.lockReason}
                       className={`w-12 h-12 rounded-lg border flex items-center justify-center text-lg ${
                         s.locked ? 'opacity-35 border-stone-700' : 'border-amber-600/40 bg-stone-900/60'
@@ -263,7 +263,7 @@ export function TutorialMainPanel(props: TutorialMainPanelProps) {
                 <div className="flex flex-wrap gap-2">
                   {weaponHotbar.map((s) => (
                     <div
-                      key={s.id}
+                      key={s.skillId ?? `${s.kind}-${s.index}`}
                       title={s.lockReason}
                       className={`w-12 h-12 rounded-lg border flex items-center justify-center text-lg ${
                         s.locked ? 'opacity-35 border-stone-700' : 'border-amber-600/40 bg-stone-900/60'

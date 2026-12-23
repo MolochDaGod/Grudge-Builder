@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { parseTierNumber } from "@shared/grudgeUUID";
 import { insertCharacterSchema, insertPartySchema, insertUnlockedSkillSchema, insertAccountInventorySchema, islandNFTs, characterNFTs, accounts } from "@shared/schema";
 import {
   normalizeGameEra,
@@ -15,6 +16,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import OpenAI from "openai";
 import jwt from "jsonwebtoken";
+import { verifyGrudgeJwt } from "./lib/grudgeJwt";
 import fs from "node:fs";
 import path from "node:path";
 import Aseprite from "ase-parser";
@@ -101,7 +103,7 @@ function verifyAuthToken(token: string): AuthPayload | null {
   }
   for (const secret of jwtVerifyCandidates()) {
     try {
-      return jwt.verify(token, secret, { algorithms: ["HS256"] }) as AuthPayload;
+      return verifyGrudgeJwt(token, secret, { algorithms: ["HS256"] }) as AuthPayload;
     } catch {
       /* try next secret (id gateway vs Railway env name drift) */
     }
@@ -169,7 +171,7 @@ function isAdmin(req: Request): boolean {
     }) | null = null;
     for (const secret of jwtVerifyCandidates()) {
       try {
-        payload = jwt.verify(token, secret, { algorithms: ["HS256"] }) as AuthPayload & {
+        payload = verifyGrudgeJwt(token, secret, { algorithms: ["HS256"] }) as AuthPayload & {
           role?: string;
           email?: string;
           username?: string;
@@ -667,10 +669,10 @@ export async function registerRoutes(
             ...validated,
             grudgeCode: retry.grudgeCode,
             model3d: {
-              ...(validated.model3d as object),
+              ...(validated.model3d ?? {}),
               grudgeDisplayId: retry.grudgeCode,
               grudgeCode: retry.grudgeCode,
-            },
+            } as typeof validated.model3d,
           });
         } else {
           throw insertErr;
@@ -1093,13 +1095,11 @@ export async function registerRoutes(
 
       const normalizedState = normalizeIslandState(island);
       res.json({
-        id: island.id,
+        // normalizedState supplies id/mapStyle/createdAt (it overrides the island row values)
         homeIslandId: island.id,
         seed: island.seed,
         name: island.name,
-        mapStyle: island.mapStyle,
         validatedAt: (island as any).validatedAt ?? null,
-        createdAt: island.createdAt,
         updatedAt: island.updatedAt,
         state: island.state,
         islandState: island.state,
@@ -1863,10 +1863,10 @@ export async function registerRoutes(
       campPosition: (state.campPosition as { x: number; y: number }) || undefined,
       clearings: Array.isArray(state.clearings) ? state.clearings : [],
       animals: Array.isArray(state.animals) ? state.animals : sheep,
-      mountainTriad: state.mountainTriad as Record<string, unknown> | undefined,
-      rtsHeightmap: state.rtsHeightmap as Record<string, unknown> | undefined,
-      rtsNatureScatter: state.rtsNatureScatter as Record<string, unknown> | undefined,
-      rtsExport: state.rtsExport as Record<string, unknown> | undefined,
+      mountainTriad: state.mountainTriad as z.infer<typeof islandStateSchema>["mountainTriad"],
+      rtsHeightmap: state.rtsHeightmap as z.infer<typeof islandStateSchema>["rtsHeightmap"],
+      rtsNatureScatter: state.rtsNatureScatter as z.infer<typeof islandStateSchema>["rtsNatureScatter"],
+      rtsExport: state.rtsExport as z.infer<typeof islandStateSchema>["rtsExport"],
       createdAt: (state.createdAt as number) || island.createdAt || Date.now(),
       lastUpdate: (state.lastUpdate as number) || island.updatedAt || Date.now(),
     };
@@ -2081,7 +2081,9 @@ export async function registerRoutes(
         isCompressed: true,
       }).onConflictDoNothing();
 
-      const nodes = Array.isArray(committedState.nodes) ? committedState.nodes : [];
+      type CommitNode = { id?: string; nodeId?: string; x?: number; y?: number };
+      const committedNodes = (committedState as { nodes?: unknown }).nodes;
+      const nodes = (Array.isArray(committedNodes) ? committedNodes : []) as CommitNode[];
       for (const node of nodes) {
         const nodeId = node.id || node.nodeId || `node-${node.x}-${node.y}`;
         try {
@@ -2235,7 +2237,7 @@ export async function registerRoutes(
       const account = await storage.getOrCreateAccountForUser(userId);
       const island = await storage.getOrCreateHomeIsland(account.id);
 
-      const base = generateIslandState(account.id, island.seed) as Record<string, unknown>;
+      const base = generateIslandState(account.id, island.seed) as unknown as Record<string, unknown>;
       const parsedHeightmap =
         heightmap &&
         typeof heightmap === "object" &&
@@ -3759,10 +3761,7 @@ export const AI_ANALYZED_SPRITES = ${JSON.stringify(manifestEntries, null, 2)};`
             
             // For now, just add to manifest without actual upload
             // (Real upload would require Object Storage upload implementation)
-            const spriteId = `sprite_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-            
             await storage.addSpriteManifestEntry({
-              id: spriteId,
               name: fileName.replace(/\.[^.]+$/, ''),
               localPath: `/sprites/${filePath}`,
               category: fileCategory,
@@ -4877,7 +4876,7 @@ Also suggest metadata values in this exact JSON format:
   app.delete("/api/sprites/sync/cloud/*", async (req, res) => {
     try {
       const { spriteSyncService } = await import("./spriteSyncService");
-      const objectPath = "/" + req.params[0];
+      const objectPath = "/" + String((req.params as Record<string, string | undefined>)[0] ?? "");
       
       await spriteSyncService.deleteFromObjectStorage(objectPath);
       res.json({ success: true, message: "Sprite deleted from cloud storage" });
@@ -5953,7 +5952,10 @@ Also suggest metadata values in this exact JSON format:
       }
       
       // Check if objective already completed
-      const completedObjectives = activeProgress.objectivesCompleted || [];
+      const rawCompleted = activeProgress.objectivesCompleted;
+      const completedObjectives: string[] = Array.isArray(rawCompleted)
+        ? rawCompleted
+        : rawCompleted ? Object.keys(rawCompleted) : [];
       if (completedObjectives.includes(objectiveId)) {
         return res.json({ message: "Objective already completed", progress: activeProgress });
       }
@@ -6632,10 +6634,10 @@ Also suggest metadata values in this exact JSON format:
         eventType: 'METADATA_UPDATED',
         accountId: account.id,
         characterId: character.id,
-        previousState: 'minted',
-        newState: 'minted',
         metadata: {
           action: 'sync_nft_metadata',
+          previousState: 'minted',
+          newState: 'minted',
           characterLevel: character.level,
           attributes: attrs,
           updatedAt: new Date().toISOString(),
@@ -6854,8 +6856,8 @@ Also suggest metadata values in this exact JSON format:
       let mintResult;
       if (externalWallet) {
         mintResult = await crossmintWalletService.mintIslandToWallet(island, externalWallet, imageUrl);
-      } else if (email || account.email) {
-        mintResult = await crossmintWalletService.mintIslandToEmail(island, email || account.email!, imageUrl);
+      } else if (email || account.crossmintEmail) {
+        mintResult = await crossmintWalletService.mintIslandToEmail(island, email || account.crossmintEmail!, imageUrl);
       } else {
         return res.status(400).json({ error: "Email or external wallet required" });
       }
@@ -6884,10 +6886,10 @@ Also suggest metadata values in this exact JSON format:
         grudgeUuid: nft.id,
         eventType: 'CREATED',
         accountId: account.id,
-        previousState: null,
-        newState: 'minting',
         metadata: {
           action: 'mint_island_nft',
+          previousState: null,
+          newState: 'minting',
           islandId: island.id,
           islandName: island.name,
           crossmintActionId: mintResult.actionId,
@@ -7594,7 +7596,7 @@ Also suggest metadata values in this exact JSON format:
         sourceType: 'upgrade',
         metadata: { 
           description: `Upgraded from T${oldTier} to T${newTier}`,
-          previousTier: oldTier,
+          previousTier: parseTierNumber(oldTier),
         }
       });
 
@@ -7612,7 +7614,7 @@ Also suggest metadata values in this exact JSON format:
         sourceType: 'upgrade',
         metadata: { 
           description: `Upgraded from ${oldUuid}`,
-          previousTier: oldTier,
+          previousTier: parseTierNumber(oldTier),
         }
       });
 
@@ -7632,7 +7634,7 @@ Also suggest metadata values in this exact JSON format:
       res.json({
         success: true,
         archivedUuid: oldUuid,
-        previousTier: oldTier,
+        previousTier: parseTierNumber(oldTier),
         upgradedItem: {
           grudgeUuid: newUuid,
           itemId: newItemId || oldValidation.itemId,
@@ -8462,11 +8464,11 @@ Your response must be valid JSON array only, no markdown or explanation.`;
       const mintEmail = email || account.crossmintEmail || null;
 
       const { nftMintingService } = await import("./services/nftMinting");
-      await nftMintingService.ensureAccountWallet(account.id, mintEmail || undefined);
+      await nftMintingService.ensureAccountWallet(account.id, mintEmail ?? undefined);
       const result = await nftMintingService.mintCharacterAsCNFT(
         characterId,
         account.id,
-        mintEmail,
+        mintEmail ?? undefined,
         account.walletAddress || undefined,
         { escrowOnly },
       );
