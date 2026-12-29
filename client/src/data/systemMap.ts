@@ -126,12 +126,13 @@ const domains: SystemNode[] = [
   { id: "dom:grudge-space",       label: "grudge-space-rts.vercel.app",          kind: "domain", status: "live", group: "games", url: "https://grudge-space-rts.vercel.app",          notes: "GrudgeSpace RTS — R3F space strategy.", lastVerified: "2026-06-04" },
   { id: "dom:dungeon-crawler",    label: "dungeon-crawler-quest.vercel.app",     kind: "domain", status: "live", group: "games", url: "https://dungeon-crawler-quest.vercel.app",     notes: "Dungeon Crawler Quest — voxel dungeon crawler.", lastVerified: "2026-06-04" },
   { id: "dom:grudox",             label: "grudox.grudge-studio.com",             kind: "domain", status: "live", group: "games", url: "https://grudox.grudge-studio.com",             notes: "GRUDOX brand — voxel era cabinets. Roster GET /api/characters?era=voxel. Not Warlords. Not Nexus toon.", lastVerified: "2026-08-15" },
-  // Spawn.co — Grudge Games and Social
-  { id: "dom:spawn-grudges",      label: "spawn.co/@survival/grudges",           kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@survival/grudges",          notes: "Survival (Grudges) on Spawn.co — R3F+Rapier survival game with ARPG mode." },
-  { id: "dom:spawn-warlords",     label: "spawn.co/@survival/grudge-warlords-open-water", kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@survival/grudge-warlords-open-water", notes: "Grudge Warlords: Open Water on Spawn.co — naval pirate MMO." },
+  // Spawn.co — Grudge games
+  { id: "dom:spawn-grudges",      label: "spawn.co/@survival/grudges",           kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@survival/grudges",          notes: "Grudges on Spawn — camp building and survival on poisoned Earth against the Hollow Lords. The full ARPG client is grudges.grudge-studio.com." },
+  // @survival/grudge-warlords-open-water is gone from Spawn (resolve-adventure: not_found, 2026-12-26). Its page still answers 200.
+  { id: "dom:spawn-lords",        label: "spawn.co/@racalvin/grudge-lords",      kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@racalvin/grudge-lords",     notes: "Grudge Lords on Spawn — shipwreck start, camp and allies on Heroes Island, sailing to Genesis.", lastVerified: "2026-12-26" },
   { id: "dom:spawn-warlords-alt", label: "spawn.co/@racalvin/grudge-warlords",   kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@racalvin/grudge-warlords",  notes: "Canonical home-island live play (engine 6). Apex /home-island 302s here — shared/fleet/spawnWarlords.ts." },
   { id: "dom:spawn-nexus",        label: "spawn.co/@survival/nexus-nemesis-season-1", kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@survival/nexus-nemesis-season-1", notes: "Nexus Nemesis Season 1 on Spawn.co — strategic combat." },
-  { id: "dom:spawn-social",       label: "spawn.co/@survival/grudge-links",      kind: "domain", status: "live", group: "social", url: "https://www.spawn.co/@survival/grudge-links",   notes: "Grudge Social on Spawn.co — community hub and links." },
+  { id: "dom:spawn-social",       label: "spawn.co/@survival/grudge-links",      kind: "domain", status: "live", group: "games", url: "https://www.spawn.co/@survival/grudge-links",    notes: "Grudge Links on Spawn — golf where the 8 Grudge stats swing the club.", lastVerified: "2026-12-26" },
   { id: "dom:info.g-s.com",       label: "info.grudge-studio.com",               kind: "domain", status: "deprecated", group: "assets", url: "https://info.grudge-studio.com/health",       notes: "Legacy alias for objectstore.grudge-studio.com — prefer objectstore for new code. Root may 308-redirect.", lastVerified: "2026-07-12" },
   { id: "dom:character.g-s.com",  label: "character.grudge-studio.com",          kind: "domain", status: "live", group: "character", url: "https://character.grudge-studio.com",         notes: "GCS — Grudge Character Studio. HYDRA VRM + grudge6 forge. Multi-era account rosters (warlords, nexus, armada). Protected SSOT for character creation — not merged into Warlords /character.", lastVerified: "2026-06-27" },
   // Grudge Open — combat/studio platform hub
@@ -538,10 +539,10 @@ edges.push(
   { source: "route:/gs",             target: "svc:gaming-portal",         kind: "routes-to" },
   // Spawn.co Grudge Games
   { source: "dom:spawn-grudges",      target: "svc:survival",            kind: "routes-to", notes: "Survival game hosted on Spawn.co" },
-  { source: "dom:spawn-warlords",     target: "svc:frontend",            kind: "routes-to", notes: "Grudge Warlords hosted on Spawn.co" },
-  { source: "dom:spawn-warlords-alt", target: "svc:frontend",            kind: "routes-to", notes: "Grudge Warlords alternate Spawn.co listing" },
+  { source: "dom:spawn-lords",        target: "svc:frontend",            kind: "routes-to", notes: "Grudge Lords hosted on Spawn" },
+  { source: "dom:spawn-warlords-alt", target: "svc:frontend",            kind: "routes-to", notes: "Grudge Warlords, the canonical Spawn world" },
   { source: "dom:spawn-nexus",        target: "svc:frontend",            kind: "routes-to", notes: "Nexus Nemesis on Spawn.co" },
-  { source: "dom:spawn-social",       target: "svc:gaming-portal",       kind: "routes-to", notes: "Grudge Social hub on Spawn.co" },
+  { source: "dom:spawn-social",       target: "svc:gaming-portal",       kind: "routes-to", notes: "Grudge Links (golf) on Spawn" },
 );
 
 // Frontend -> rewrites

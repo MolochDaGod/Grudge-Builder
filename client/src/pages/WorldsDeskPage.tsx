@@ -1,5 +1,5 @@
 /**
- * Account desk for Grudge Warlords and Grudge Social.
+ * Account desk for Grudge Warlords and Grudge Links.
  * Routes stay on grudgewarlords.com. Play opens in a named window.
  */
 import { useEffect, useState } from 'react';
@@ -109,7 +109,7 @@ export default function WorldsDeskPage() {
           Your worlds
         </h1>
         <p className="text-slate-400 max-w-2xl mt-3 text-sm leading-relaxed">
-          Move between Grudge Warlords and Grudge Social here. Spawn will not run inside this site,
+          Move between Grudge Warlords and Grudge Links here. Spawn will not run inside this site,
           so the game window uses Spawn's address. Enter also opens a small organizer on
           grudgewarlords.com for the account and the active hero.
         </p>
@@ -245,7 +245,7 @@ export default function WorldsDeskPage() {
                   <a className="text-amber-300">Treaty</a>
                 </Link>
                 {' '}is the Grudge account social for friends, messages, and groups. It stays on this domain.
-                Grudge Social play is the Links world, with its own ledger.
+                Grudge Links is the golf world on Spawn, with its own ledger.
               </p>
             )}
           </div>

@@ -28,7 +28,7 @@ export const SPAWN_WORLDS: readonly SpawnWorld[] = [
   },
   {
     id: 'social',
-    title: 'Grudge Social',
+    title: 'Grudge Links',
     detail: '@survival/grudge-links',
     playUrl: 'https://www.spawn.co/@survival/grudge-links/play',
     ledger: 'nemesis_gbux',
