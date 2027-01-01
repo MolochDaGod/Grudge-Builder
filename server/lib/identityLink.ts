@@ -565,6 +565,113 @@ export async function stampTelegramLink(
   );
 }
 
+/** That sign-in already opens another Grudge account, so it can't be connected to this one. */
+export class LinkConflict extends Error {}
+
+const IDENTITY_COLUMNS = `id, username, password, grudge_id, email,
+            discord_id, discord_username, discord_email,
+            puter_user_id, puter_username, puter_email,
+            auth_method, display_name, is_admin`;
+
+async function findUserByGoogleId(googleId: string): Promise<IdentityUser | null> {
+  const rows = await q(`SELECT ${IDENTITY_COLUMNS} FROM users WHERE google_id = $1 OR username = $2 LIMIT 1`, [googleId, `google:${googleId}`]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
+/** `email` must be one Google itself confirmed. */
+export async function stampGoogleLink(userId: string, google: { id: string; email?: string | null }): Promise<void> {
+  const owner = await findUserByGoogleId(google.id);
+  // The same rule that sign-in uses: a known Google id, else a confirmed email.
+  const opens = owner || (google.email ? await findUserByEmail(google.email) : null);
+  if (opens && opens.id !== userId) throw new LinkConflict("This Google account already opens a different Grudge account.");
+  await q(
+    `UPDATE users SET
+       google_id = $2,
+       email = COALESCE(email, $3),
+       email_verified_at = CASE WHEN $3::text IS NOT NULL AND (email IS NULL OR lower(email) = $3)
+                                THEN COALESCE(email_verified_at, NOW()) ELSE email_verified_at END,
+       last_login_at = NOW()
+     WHERE id = $1`,
+    [userId, google.id, google.email || null],
+  );
+}
+
+/** Same rules as Discord and Puter: known Google id, else a confirmed email, else a new account. */
+export async function resolveGoogleIdentity(google: {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+}): Promise<{ user: IdentityUser; isNew: boolean }> {
+  let user = (await findUserByGoogleId(google.id)) || (google.email ? await findUserByEmail(google.email) : null);
+  const isNew = !user;
+  if (!user) {
+    const password = await hashPassword(crypto.randomBytes(32).toString("hex"));
+    await db
+      .insert(users)
+      .values({ username: `google:${google.id}`, password, grudgeId: generateGrudgeId(), email: google.email || null })
+      .onConflictDoNothing();
+    user = await findUserByGoogleId(google.id);
+    if (!user) throw new Error("Failed to create Google-linked Grudge account");
+  }
+  await stampGoogleLink(user.id, google);
+  return { user, isNew };
+}
+
+/** Connects Telegram to an account that is already signed in. */
+export async function linkTelegramToUser(userId: string, tg: { id: string; username?: string | null }): Promise<void> {
+  const [taken] = await q<{ user_id: string }>(
+    `SELECT a.user_id FROM telegram_links t JOIN accounts a ON a.id = t.account_id WHERE t.telegram_user_id = $1
+     UNION SELECT id FROM users WHERE username IN ($2, $3) LIMIT 1`,
+    [tg.id, `telegram:${tg.id}`, `puter:telegram:${tg.id}`],
+  );
+  if (taken && taken.user_id !== userId) throw new LinkConflict("This Telegram account already opens a different Grudge account.");
+  const [account] = await q<{ id: string; wallet_address: string | null }>(`SELECT id, wallet_address FROM accounts WHERE user_id = $1 LIMIT 1`, [userId]);
+  if (!account) throw new Error("No account row");
+  // The check above gives the clear answer; this condition settles two people connecting the same Telegram at once.
+  const saved = await q(
+    `INSERT INTO telegram_links (telegram_user_id, account_id, wallet_address, telegram_username, linked_at)
+     VALUES ($1, $2, $3, $4, extract(epoch from now()) * 1000)
+     ON CONFLICT (telegram_user_id) DO UPDATE SET telegram_username = COALESCE(EXCLUDED.telegram_username, telegram_links.telegram_username)
+       WHERE telegram_links.account_id = EXCLUDED.account_id
+     RETURNING account_id`,
+    [tg.id, account.id, account.wallet_address || `tg_${tg.id}`, tg.username || null],
+  );
+  if (!saved.length) throw new LinkConflict("This Telegram account already opens a different Grudge account.");
+}
+
+/** Remembers that this account really has a password its owner knows. */
+export async function markHasPassword(userId: string): Promise<void> {
+  await q(`UPDATE users SET has_password = true WHERE id = $1 AND has_password IS NOT TRUE`, [userId]);
+}
+
+/** Every way this person can sign in, from the columns that sign-in itself uses. */
+export async function readConnections(userId: string) {
+  const [u] = await q(
+    `SELECT username, email, email_verified_at, discord_id, discord_username, puter_user_id, puter_username, google_id,
+            has_password, auth_method FROM users WHERE id = $1`,
+    [userId],
+  );
+  const [tg] = await q(
+    `SELECT t.telegram_username FROM telegram_links t JOIN accounts a ON a.id = t.account_id WHERE a.user_id = $1 LIMIT 1`,
+    [userId],
+  );
+  const name = String(u?.username || "");
+  const is = (prefix: string) => name.startsWith(`${prefix}:`);
+  return {
+    // People who came in another way can pick a username without ever setting a password.
+    password: u?.has_password === true || (!u?.auth_method && !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):|^(guest|puter)_/i.test(name)),
+    emailConfirmed: !!u?.email_verified_at,
+    google: !!u?.google_id || is("google"),
+    discord: !!u?.discord_id || is("discord"),
+    discordName: (u?.discord_username as string) || null,
+    puter: !!u?.puter_user_id || is("puter"),
+    puterName: (u?.puter_username as string) || null,
+    telegram: !!tg || is("telegram"),
+    telegramName: (tg?.telegram_username as string) || null,
+    phone: is("phone"),
+  };
+}
+
 /** Providers visible on an identity row (for /me). */
 export function listLinkedProviders(user: IdentityUser): string[] {
   const p = new Set<string>();

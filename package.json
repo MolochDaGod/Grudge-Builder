@@ -182,6 +182,7 @@
     "@rpgjs/physic": "^5.0.0-alpha.29",
     "@sentry/node": "^10.57.0",
     "@sentry/react": "^10.57.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@solana/spl-token": "^0.4.14",
     "@supabase/server": "^1.1.0",
     "@tanstack/react-query": "^5.60.5",
