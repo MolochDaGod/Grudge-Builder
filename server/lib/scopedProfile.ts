@@ -3,7 +3,6 @@
  * Never includes passwords, raw tokens, or other users' data.
  */
 import { db } from "../db";
-import { publicName } from "./identityLink";
 import { users, accounts, characters, telegramLinks, type Character } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
@@ -87,7 +86,7 @@ export async function buildScopedProfile(
   const { puterId, discordId, providers } = parseProviderIds(user.username);
   const displayName =
     account?.displayName ||
-    publicName(user.username);
+    (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
 
   const cnftCount = chars.filter((c: Character) => c.cnftAddress || c.cnftId).length;
   const mask = opts.mask !== false;

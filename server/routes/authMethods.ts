@@ -4,8 +4,6 @@
  *   GET    /api/auth/providers            which ways are switched on here, so the page shows only those that work
  *   POST   /api/auth/logout               ends the session on this device
  *   POST   /api/auth/google               Google's own sign-in button (GOOGLE_CLIENT_ID, a public value)
- *   POST   /api/auth/phone/send           texts a code (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID)
- *   POST   /api/auth/phone/verify         signs in with it, or connects the number to the signed-in account (link: true)
  *   POST   /api/auth/passkey/options      start adding a passkey (signed in) or signing in with one
  *   POST   /api/auth/passkey/add          finish adding one
  *   POST   /api/auth/passkey/login        finish signing in
@@ -23,15 +21,11 @@ import {
 } from "@simplewebauthn/server";
 import { pool } from "../db";
 import { ProofError, verifyTelegramIdToken } from "../lib/providerProof";
-import { checkPhoneCode, normalizePhone, phoneReady, sendPhoneCode } from "../lib/phoneCode";
 import { isConfirmedSession, proofFor, type SessionClaims } from "../lib/verifiedRole";
-import { LinkConflict, linkTelegramToUser, resolveGoogleIdentity, resolvePhoneIdentity, stampGoogleLink, stampPhoneLink } from "../lib/identityLink";
+import { LinkConflict, linkTelegramToUser, resolveGoogleIdentity, stampGoogleLink } from "../lib/identityLink";
 
 type Helpers = {
   limit: (req: Request, res: Response, next: NextFunction) => void;
-  /** Counts one more for `key` and says whether it is still under `max` for this quarter of an hour. */
-  allow: (key: string, max: number) => boolean;
-  ip: (req: Request) => string;
   /** The signed-in user's id and session, or null. */
   session: (req: Request) => { userId: string; claims: SessionClaims } | null;
   /** Starts a session for someone who has just proved who they are, and answers the request. */
@@ -44,8 +38,6 @@ const RP_ID = () => process.env.PASSKEY_RP_ID || "id.grudge-studio.com";
 const RP_ORIGIN = () => process.env.PASSKEY_ORIGIN || `https://${RP_ID()}`;
 const CHALLENGE_MS = 5 * 60_000;
 const MAX_PASSKEYS = 10;
-// Every text costs money, so these are low. They count for a quarter of an hour.
-const MAX_TEXTS = { toNumber: 5, fromAddress: 5, everyone: 100 };
 /** Waiting passkey steps, each good for one try. In memory, like the phone codes: one server process. */
 const steps = new Map<string, { challenge: string; userId: string | null; until: number }>();
 
@@ -139,7 +131,6 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
       google: env.GOOGLE_CLIENT_ID?.trim() || null,
       discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
       telegram: true,
-      phone: phoneReady(),
       spawn: !!env.SPAWN_LOGIN_AGENT_TOKEN?.trim(),
       itch: !!env.ITCH_CLIENT_ID?.trim(),
       wallet: true,
@@ -170,37 +161,6 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
       await h.signIn(res, user.id, { name: google.name, proof: proofFor({ email: google.email }), isNew });
     } catch (e) {
       fail(res, e, "Auth/Google");
-    }
-  });
-
-  // ── Phone ────────────────────────────────────────────────────────
-  app.post("/api/auth/phone/send", limit, async (req, res) => {
-    try {
-      const phone = normalizePhone(req.body?.phone);
-      if (!phoneReady()) throw new ProofError("Phone sign-in isn't set up here yet. Use another way to sign in.", 501);
-      const free = h.allow(`phone:${h.ip(req)}`, MAX_TEXTS.fromAddress) && h.allow(`phone-to:${phone}`, MAX_TEXTS.toNumber) && h.allow("phone-all", MAX_TEXTS.everyone);
-      if (!free) throw new ProofError("Too many codes were asked for. Try again in 15 minutes, or use another way to sign in.", 429);
-      await sendPhoneCode(phone);
-      res.json({ success: true, message: "Code sent" });
-    } catch (e) {
-      fail(res, e, "Auth/Phone/send");
-    }
-  });
-
-  app.post("/api/auth/phone/verify", limit, async (req, res) => {
-    try {
-      const phone = normalizePhone(req.body?.phone);
-      const me = req.body?.link === true ? owner(req) : null;
-      if (!h.allow(`phone-try:${phone}`, 20)) throw new ProofError("Too many tries. Ask for a new code in 15 minutes.", 429);
-      await checkPhoneCode(phone, String(req.body?.code ?? ""));
-      if (me) {
-        await stampPhoneLink(me.userId, phone);
-        return res.json({ success: true, linked: true });
-      }
-      const { user, isNew } = await resolvePhoneIdentity(phone);
-      await h.signIn(res, user.id, { isNew });
-    } catch (e) {
-      fail(res, e, "Auth/Phone/verify");
     }
   });
 

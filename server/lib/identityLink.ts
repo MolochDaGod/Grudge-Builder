@@ -28,7 +28,6 @@ export type IdentityUser = {
   spawn_username?: string | null;
   google_id?: string | null;
   itch_id?: string | null;
-  phone_number?: string | null;
   auth_method?: string | null;
   display_name?: string | null;
   is_admin?: boolean | null;
@@ -67,7 +66,6 @@ function mapRow(r: Record<string, unknown>): IdentityUser {
     spawn_username: (r.spawn_username as string | null) ?? null,
     google_id: (r.google_id as string | null) ?? null,
     itch_id: (r.itch_id as string | null) ?? null,
-    phone_number: (r.phone_number as string | null) ?? null,
     auth_method: (r.auth_method as string | null) ?? null,
     display_name: (r.display_name as string | null) ?? null,
     is_admin: Boolean(r.is_admin),
@@ -81,12 +79,6 @@ async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   if (!pool) throw new Error("DATABASE_URL required for identity link");
   const res = await pool.query(text, params);
   return res.rows as T[];
-}
-
-/** What others may see of a login that has no chosen name yet: "discord:123" shows 123, and a phone login shows nothing of itself. */
-export function publicName(username: string): string {
-  if (/^phone:/i.test(username)) return "Player";
-  return username.includes(":") ? username.split(":").slice(1).join(":") : username;
 }
 
 /** Full user row including production link columns. */
@@ -689,48 +681,6 @@ export async function linkTelegramToUser(userId: string, tg: { id: string; usern
   if (!saved.length) throw new LinkConflict("This Telegram account already opens a different Grudge account.");
 }
 
-let phoneIndex: Promise<unknown> | null = null;
-/** One number, one account. Made once; the column is only ever written here, after Twilio confirmed the code. */
-const readyForPhones = () =>
-  (phoneIndex ??= q(`CREATE UNIQUE INDEX IF NOT EXISTS users_phone_number_uidx ON users (phone_number) WHERE phone_number IS NOT NULL`).catch((e) => {
-    phoneIndex = null;
-    throw e;
-  }));
-
-async function findUserByPhone(phone: string): Promise<IdentityUser | null> {
-  const rows = await q(`SELECT ${IDENTITY_COLUMNS} FROM users WHERE phone_number = $1`, [phone]);
-  return rows[0] ? mapRow(rows[0]) : null;
-}
-
-/** `phone` must be one whose code was just confirmed. */
-export async function stampPhoneLink(userId: string, phone: string): Promise<void> {
-  await readyForPhones();
-  const taken = new LinkConflict("This phone number already opens a different Grudge account.");
-  const owner = await findUserByPhone(phone);
-  if (owner && owner.id !== userId) throw taken;
-  await q(`UPDATE users SET phone_number = $2, last_login_at = NOW() WHERE id = $1`, [userId, phone]).catch((e) => {
-    throw e?.code === "23505" ? taken : e; // two people connecting the same number at once
-  });
-}
-
-/** Known number, else a new account. The number is never part of the username, because usernames can be seen by others. */
-export async function resolvePhoneIdentity(phone: string): Promise<{ user: IdentityUser; isNew: boolean }> {
-  await readyForPhones();
-  let user = await findUserByPhone(phone);
-  const isNew = !user;
-  if (!user) {
-    await q(
-      `INSERT INTO users (username, password, grudge_id, phone_number, auth_method) VALUES ($1, $2, $3, $4, 'phone')
-       ON CONFLICT (phone_number) WHERE phone_number IS NOT NULL DO NOTHING`,
-      [`phone:${crypto.randomUUID()}`, await hashPassword(crypto.randomBytes(32).toString("hex")), generateGrudgeId(), phone],
-    );
-    user = await findUserByPhone(phone);
-    if (!user) throw new Error("Failed to create phone-linked Grudge account");
-  }
-  await q(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
-  return { user, isNew };
-}
-
 /** Remembers that this account really has a password its owner knows. */
 export async function markHasPassword(userId: string): Promise<void> {
   await q(`UPDATE users SET has_password = true WHERE id = $1 AND has_password IS NOT TRUE`, [userId]);
@@ -740,7 +690,7 @@ export async function markHasPassword(userId: string): Promise<void> {
 export async function readConnections(userId: string) {
   const [u] = await q(
     `SELECT username, email, email_verified_at, discord_id, discord_username, puter_user_id, puter_username, google_id,
-            itch_id, itch_username, phone_number, has_password, auth_method FROM users WHERE id = $1`,
+            itch_id, itch_username, has_password, auth_method FROM users WHERE id = $1`,
     [userId],
   );
   const [tg] = await q(
@@ -760,9 +710,7 @@ export async function readConnections(userId: string) {
     puterName: (u?.puter_username as string) || null,
     telegram: !!tg || is("telegram"),
     telegramName: (tg?.telegram_username as string) || null,
-    phone: !!u?.phone_number,
-    /** The last digits only: enough to recognise it. */
-    phoneEnd: String(u?.phone_number || "").slice(-4) || null,
+    phone: is("phone"),
     itch: !!u?.itch_id || is("itch"),
     itchName: (u?.itch_username as string) || null,
   };
@@ -777,7 +725,7 @@ export function listLinkedProviders(user: IdentityUser): string[] {
   if (user.username?.startsWith("telegram:")) p.add("telegram");
   if (user.google_id || user.username?.startsWith("google:")) p.add("google");
   if (user.itch_id || user.username?.startsWith("itch:")) p.add("itch");
-  if (user.phone_number || user.username?.startsWith("phone:")) p.add("phone");
+  if (user.username?.startsWith("phone:")) p.add("phone");
   if (user.username?.startsWith("wallet:")) p.add("phantom");
   if (user.email) p.add("email");
   if (p.size === 0) p.add("grudge");

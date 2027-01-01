@@ -59,7 +59,6 @@ import {
   listLinkedProviders,
   asSchemaUser,
   fetchIdentityUserById,
-  publicName,
   resolveSpawnGrudgeAccount,
   linkSpawnToGrudgeUser,
   readSpawnLink,
@@ -339,7 +338,7 @@ async function buildAuthResponse(
     identity?.display_name ||
     identity?.puter_username ||
     identity?.discord_username ||
-    publicName(user.username);
+    (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
   const role = roleOfSession({ ...opts.session, grudgeId });
   const token = await signToken({
     userId: user.id,
@@ -402,7 +401,6 @@ function isAutoUsername(username: string): boolean {
     u.startsWith("google:") ||
     u.startsWith("itch:") ||
     u.startsWith("github:") ||
-    u === "Player" || // what a login without a name shows
     /^puter_[a-f0-9]+$/i.test(u) ||
     /^guest_[a-f0-9]+$/i.test(u)
   );
@@ -420,7 +418,9 @@ function resolveAccountDisplayName(
   const candidates = [
     account?.displayName,
     ...extras,
-    publicName(user.username),
+    user.username.includes(":")
+      ? user.username.split(":").slice(1).join(":")
+      : user.username,
   ];
   for (const raw of candidates) {
     const s = typeof raw === "string" ? raw.trim() : "";
@@ -429,7 +429,9 @@ function resolveAccountDisplayName(
     if (s.length >= 2 && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s)) return s.slice(0, 48);
   }
   // Last resort: strip provider prefix even if "auto"
-  const fallback = publicName(user.username);
+  const fallback = user.username.includes(":")
+    ? user.username.split(":").slice(1).join(":")
+    : user.username;
   return (fallback || "Player").slice(0, 48);
 }
 
@@ -841,7 +843,9 @@ export function registerAuthRoutes(app: Express) {
       const displayName =
         account?.displayName ||
         payload.username ||
-        publicName(user.username);
+        (user.username.includes(":")
+          ? user.username.split(":").slice(1).join(":")
+          : user.username);
       const grudgeId = user.grudgeId || account?.grudgeId || payload.grudgeId || "";
       const ssoToken = await signToken({
         userId: user.id,
@@ -1574,7 +1578,7 @@ export function registerAuthRoutes(app: Express) {
       const [account] = await db.select().from(accounts).where(eq(accounts.userId, user.id)).limit(1);
       const displayName =
         account?.displayName ||
-        publicName(user.username);
+        (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
       const role = roleOfSession({ ...resolved.session, grudgeId: user.grudgeId });
       const sessionToken = await signToken({
         userId: user.id,
@@ -2587,8 +2591,6 @@ export function registerAuthRoutes(app: Express) {
 
   registerAuthMethods(app, {
     limit: authRateLimit,
-    allow: rateLimit,
-    ip: getClientIp,
     session: (req) => {
       const userId = trySessionUserId(req);
       return userId ? { userId, claims: readSession(req) } : null;
