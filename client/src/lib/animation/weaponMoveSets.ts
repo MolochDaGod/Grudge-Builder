@@ -10,7 +10,6 @@
  * short copy of https://games.grudge-studio.com/movesets.json:
  *   { set: { moves: { name: [seconds, loops, [seconds at which it lands]] }, skills: { skillId: move } } }
  */
-import type { PlaybackSlot } from "@shared/animation/types";
 import type { AnimState3D, AnimationDef, WeaponType } from "@/lib/modelManifest";
 import data from "./weaponMoveSets.json";
 
@@ -79,20 +78,6 @@ const STATE_MOVES: Record<AnimState3D, string[]> = {
   dodge: ["roll"],
 };
 
-const COMBAT_SLOTS: Partial<Record<PlaybackSlot, AnimState3D>> = {
-  attack: "attack1",
-  attack2: "attack2",
-  attack3: "attack3",
-  slash1: "slash1",
-  slash2: "slash2",
-  special: "special",
-  cast: "cast",
-  block: "block",
-  block_idle: "blockIdle",
-  kick: "kick",
-  draw: "draw",
-};
-
 export interface WeaponMove {
   /** GLB address with the clip's name after the #. loadAnimationClip understands it. */
   file: string;
@@ -113,7 +98,8 @@ export function getWeaponMove(weaponType: WeaponType, move: string): WeaponMove 
 
 /** The move a weapon skill plays, by its id in the skill tree (sword_blood_rush ...). */
 export function getSkillMove(weaponType: WeaponType, skillId: string): WeaponMove | null {
-  const skills = SETS[WEAPON_MOVE_SET[weaponType] ?? "sword"].skills;
+  // The gun skills are listed under pistol. The rifle set has all the same move names.
+  const skills = SETS[weaponType === "gun" ? "pistol" : WEAPON_MOVE_SET[weaponType] ?? "sword"].skills;
   return has(skills, skillId) ? getWeaponMove(weaponType, skills[skillId]) : null;
 }
 
@@ -136,18 +122,5 @@ export function getBip001AnimationSet(
     }
   }
   built.set(key, out);
-  return out;
-}
-
-/** The fighting moves for the player's AnimationManager. Walking, swimming and climbing stay with bip001DrcAnims. */
-export function buildWeaponCombatLoadMap(
-  weaponType: WeaponType,
-): Partial<Record<PlaybackSlot, string>> {
-  const set = getBip001AnimationSet(weaponType);
-  const out: Partial<Record<PlaybackSlot, string>> = {};
-  for (const [slot, state] of Object.entries(COMBAT_SLOTS) as [PlaybackSlot, AnimState3D][]) {
-    const def = set[state];
-    if (def) out[slot] = def.file;
-  }
   return out;
 }

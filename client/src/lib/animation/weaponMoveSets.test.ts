@@ -10,7 +10,8 @@ vi.mock("@/lib/three/SharedGltfPipeline", async (original) => ({
 
 import { clearModelCache, loadAnimationClip } from "@/lib/modelLoader";
 import { MODEL_MANIFEST, WEAPON_ANIM_CATEGORY, getAnimationSet, resolveModelUrl, type WeaponType } from "@/lib/modelManifest";
-import { buildWeaponCombatLoadMap, getSkillMove, getWeaponMove } from "./weaponMoveSets";
+import { getSkillMove, getWeaponMove } from "./weaponMoveSets";
+import data from "./weaponMoveSets.json";
 
 const WEAPONS = Object.keys(WEAPON_ANIM_CATEGORY) as WeaponType[];
 
@@ -35,16 +36,16 @@ describe("weapon move sets", () => {
     expect(getAnimationSet(MODEL_MANIFEST.elf.weaponType, MODEL_MANIFEST.elf.skeleton).attack1!.file).toContain("grudge-set-bow.glb#attack1");
   });
 
+  it("finds a move for every gun skill, from the rifle it holds", () => {
+    const ids = Object.keys(data.pistol.skills);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) expect(getSkillMove("gun", id)?.file, id).toContain("grudge-set-rifle.glb#");
+  });
+
   it("gives a skill its move, and nothing for a skill or move it doesn't know", () => {
     expect(getSkillMove("sword", "sword_blood_rush")!.file).toContain("#skill1");
     expect(getSkillMove("sword", "constructor")).toBeNull();
     expect(getWeaponMove("sword", "constructor")).toBeNull();
-  });
-
-  it("leaves the player's walking and swimming alone", () => {
-    const map = buildWeaponCombatLoadMap("magic");
-    expect(map.attack).toContain("grudge-set-staff.glb#attack1");
-    for (const slot of ["idle", "walk", "run", "swim_surface", "climb_up"] as const) expect(map[slot]).toBeUndefined();
   });
 });
 
