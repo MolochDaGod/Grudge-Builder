@@ -3,6 +3,7 @@
  * Maps existing GrudgeBuilder storage (characters, account, wallet) to the
  * shapes expected by artifacts/dash (@workspace/dash).
  */
+import { readSpawnLink } from "../lib/identityLink";
 import type { Express, Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { verifyGrudgeJwt } from "../lib/grudgeJwt";
@@ -275,7 +276,8 @@ export function registerMeRoutes(app: Express): void {
         linked[0]?.walletAddress ||
         account.walletAddress ||
         (user.username.startsWith("wallet:") ? user.username.slice("wallet:".length) : null);
-      const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|guest_)/i.test(
+      const spawnLink = await readSpawnLink(userId);
+      const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|spawn:|guest_)/i.test(
         user.username,
       );
       res.json({
@@ -285,6 +287,8 @@ export function registerMeRoutes(app: Express): void {
         github: false,
         puter: !!user.username.startsWith("puter:"),
         phone: !!user.username.startsWith("phone:"),
+        spawn: !!spawnLink?.spawnUserId,
+        spawnUsername: spawnLink?.spawnUsername || null,
         solana: !!solanaAddress,
         solanaAddress,
         username: usernameClaimed ? user.username : null,

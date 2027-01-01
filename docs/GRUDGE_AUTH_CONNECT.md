@@ -134,3 +134,20 @@ https://id.grudge-studio.com/login?redirect_uri=https%3A%2F%2Fgameopen.vercel.ap
 | Allowlist | `shared/fleet/authReturn.ts` |
 | Bootstrap | `client/public/grudge-game-bootstrap.js` → `id…/grudge-game-bootstrap.js` |
 | Gameopen pickup | `gameopen/artifacts/animator/src/lib/grudgeAuth.ts` + `fleet.ts` |
+
+## Log in with Spawn ID
+
+Spawn has no sign-in for other websites, so the player proves the account by sending a one-time code to our agent in Spawn's messages. Spawn names the sender, and the account is stored with the existing columns (`users.spawn_user_id`, `spawn_username`, `spawn_linked_at`).
+
+| Route | What it does |
+|---|---|
+| `GET /api/auth/spawn-code` | `{ enabled }`. The login page shows the button only when this is true. |
+| `POST /api/auth/spawn-code/start` | Gives the browser a code and a secret. |
+| `POST /api/auth/spawn-code/check` | `{ secret }` logs in. `{ secret, link: true }` links to the signed-in account. |
+
+To switch it on:
+
+1. Use a Spawn agent that does nothing else, so players know who they are writing to. An agent account is made with `POST https://www.spawn.co/api/agent/v1/signup` (see https://www.spawn.co/docs/make-a-game-by-yourself).
+2. Set its key as `SPAWN_LOGIN_AGENT_TOKEN` on Railway. Without it the option stays hidden and the routes answer 501.
+
+The server opens that agent's messages to everyone on first use. Codes last 10 minutes, work once, and are kept in memory, so this needs a single server process (like the phone codes).

@@ -14,6 +14,9 @@
  *   POST /api/auth/puter-link        — Link Puter UUID to existing account
  *   POST /api/auth/spawn             — Verified Spawn player → same Grudge account
  *   POST /api/auth/spawn-link        — Link Spawn player onto the signed-in Grudge account
+ *   GET  /api/auth/spawn-code         — Is "Log in with Spawn ID" switched on here?
+ *   POST /api/auth/spawn-code/start   — One-time code the player sends to our agent in Spawn chat
+ *   POST /api/auth/spawn-code/check   — Has Spawn told us who sent it? Logs in, or links when link:true
  *   GET  /api/auth/sso-check         — Cross-app SSO bootstrap (session → return URL)
  *   GET  /api/auth/discord/callback  — Discord OAuth callback
  *   GET/POST /api/auth/telegram/callback — Telegram Login Widget (@grudagamebot)
@@ -56,6 +59,7 @@ import {
   type IdentityUser,
 } from "../lib/identityLink";
 import { verifySpawnToken, SpawnTokenError, type SpawnAccount } from "../lib/spawnIdentity";
+import { SpawnCodeLogin } from "../lib/spawnCodeLogin";
 import {
   verifyTelegramLoginWidget,
   telegramBotUsername,
@@ -1064,6 +1068,50 @@ export function registerAuthRoutes(app: Express) {
   };
   app.post("/api/auth/spawn-link", authRateLimit, spawnLink);
   app.post("/auth/spawn-link", authRateLimit, spawnLink);
+
+  // ── "Log in with Spawn ID": a one-time code sent in Spawn's chat ─────
+  const spawnCodes = new SpawnCodeLogin(String(process.env.SPAWN_LOGIN_AGENT_TOKEN || "").trim());
+
+  app.get("/api/auth/spawn-code", (_req: Request, res: Response) => {
+    res.json({ enabled: spawnCodes.enabled });
+  });
+
+  app.post("/api/auth/spawn-code/start", authRateLimit, async (_req: Request, res: Response) => {
+    if (!spawnCodes.enabled) return res.status(501).json({ success: false, error: "Spawn ID login isn't set up yet" });
+    try {
+      res.json({ success: true, ...(await spawnCodes.start()) });
+    } catch (e: unknown) {
+      console.error("[Auth/Spawn-code/start]", e instanceof Error ? e.message : "failed");
+      res.status(502).json({ success: false, error: "Spawn isn't answering. Try again in a minute." });
+    }
+  });
+
+  app.post("/api/auth/spawn-code/check", async (req: Request, res: Response) => {
+    // A waiting page asks every 3 seconds for up to 10 minutes, so this needs more room than authRateLimit.
+    if (!rateLimit(`spawncode:${getClientIp(req)}`, 600)) {
+      return res.status(429).json({ success: false, error: "Too many requests. Try again later." });
+    }
+    try {
+      // Linking needs the session before the code is used up, so a failed check doesn't waste it.
+      const linkTo = req.body?.link === true ? trySessionUserId(req) : null;
+      if (req.body?.link === true && !linkTo) return res.status(401).json({ success: false, error: "Not authenticated" });
+      const result = await spawnCodes.check(req.body?.secret);
+      if (result.status === "refused") return res.status(403).json({ success: false, status: result.status, error: result.error });
+      if (result.status !== "done") return res.json({ success: true, status: result.status });
+      const found = linkTo
+        ? { user: await linkSpawnToGrudgeUser(linkTo, result.spawn), isNew: false }
+        : await resolveSpawnGrudgeAccount(result.spawn);
+      const body = await buildSpawnAuthBody(found.user, result.spawn, found.isNew);
+      setSessionCookie(res, body.token);
+      res.json({ ...body, status: "done" });
+    } catch (e: unknown) {
+      if (e instanceof SpawnLinkConflict) {
+        return res.status(409).json({ success: false, status: "refused", error: "This Spawn player is already linked to a different Grudge account" });
+      }
+      console.error("[Auth/Spawn-code/check]", e instanceof Error ? e.message : "failed");
+      res.status(502).json({ success: false, error: "Spawn isn't answering. Still trying." });
+    }
+  });
 
   /**
    * POST /api/auth/puter-sso

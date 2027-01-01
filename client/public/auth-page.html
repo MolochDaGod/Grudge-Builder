@@ -537,6 +537,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+  #btn-spawn[hidden], #acct-link-spawn[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -565,6 +566,7 @@ body {
       </span>
     </button>
     <button class="btn btn-secondary" id="btn-email" type="button">Continue with email</button>
+    <button class="btn btn-secondary" id="btn-spawn" type="button" hidden>Continue with Spawn ID</button>
     <div class="divider"><span>or</span></div>
     <div class="oauth-row" role="group" aria-label="Sign-in providers">
       <button class="oauth" id="btn-google" type="button" title="Google" aria-label="Sign in with Google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.48 14.97.5 12 .5A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 4.75 12 4.75z"/></svg></button>
@@ -623,6 +625,16 @@ body {
     <button class="btn-link back-link" id="ph-back" type="button">← Back</button>
   </section>
 
+  <section class="view" id="view-spawn">
+    <div class="view-title" id="sp-title">Log in with Spawn ID</div>
+    <div class="view-sub">Send this code to <strong id="sp-handle">our account</strong> in Spawn's messages. Spawn then tells us it's you.</div>
+    <div class="identity"><div class="name" id="sp-code" style="letter-spacing:0.14em;user-select:all" aria-live="polite">········</div></div>
+    <button class="btn btn-primary" id="sp-open" type="button"><span class="lead">Copy code and open Spawn</span></button>
+    <div class="view-sub" id="sp-state" role="status" style="margin-top:14px">Getting your code…</div>
+    <div class="hint">Only send a code you asked for yourself, on this page. Anyone you send it for would be logged in as you.</div>
+    <button class="btn-link back-link" id="sp-back" type="button">← Back</button>
+  </section>
+
   <section class="view" id="view-returning">
     <div class="returning-icon" id="returning-icon" aria-hidden="true">→</div>
     <div class="view-title">Returning you now</div>
@@ -669,6 +681,7 @@ body {
       <div id="acct-connections"></div>
     </div>
     <button class="btn btn-primary" id="acct-add-wallet" type="button"><span class="lead">Add Solana wallet</span></button>
+    <button class="btn btn-ghost" id="acct-link-spawn" type="button" hidden>Link Spawn ID</button>
     <button class="btn btn-ghost" id="acct-signout" type="button">Sign out everywhere</button>
     <button class="btn-link back-link" id="acct-back" type="button">← Sign in page</button>
   </section>
@@ -835,7 +848,7 @@ if (isPopup && openerOrigin) {
 
 /* DOM helpers — must exist before applyContextBanner / isAccountMode title setup */
 const $ = (id) => document.getElementById(id);
-const views = ["choose","profile","email","phone","returning","done","account","loading"];
+const views = ["choose","profile","email","phone","spawn","returning","done","account","loading"];
 function show(name){ views.forEach(v => $("view-"+v).classList.toggle("active", v === name)); }
 
 const APP_LABELS = {
@@ -881,6 +894,7 @@ const HOST_LABELS = {
   "client.grudge-studio.com": "Grudge Portal",
   "wcs.grudge-studio.com": "Warlord Crafting Suite",
   "grudge-crafting.puter.site": "Warlord Crafting Suite",
+  "spawn.puter.site": "Grudge Studio Arcade",
   "dash.grudge-studio.com": "Dashboard",
   "game.grudge-studio.com": "Grudge Tactics",
   "coder.grudge-studio.com": "grudgeDot",
@@ -1638,6 +1652,38 @@ $("ph-submit").addEventListener("click", submitPhone);
 $("ph-number").addEventListener("keydown", (e) => { if (e.key === "Enter") submitPhone(); });
 $("ph-code").addEventListener("keydown", (e) => { if (e.key === "Enter") submitPhone(); });
 
+/* Spawn ID: Spawn has no sign-in for other sites, so a one-time code sent in its chat proves the account. */
+let spawnRun = 0;
+async function startSpawn(link){
+  const run = ++spawnRun, say = (t) => { if (run === spawnRun) $("sp-state").textContent = t; };
+  $("sp-title").textContent = link ? "Link your Spawn ID" : "Log in with Spawn ID";
+  $("sp-code").textContent = "········"; $("sp-open").disabled = true; $("sp-back").dataset.to = link ? "account" : "choose";
+  say("Getting your code…"); show("spawn");
+  let go; try { go = await api("/api/auth/spawn-code/start", { method:"POST", body:"{}" }); } catch (e){ return say(e.message || "Couldn't reach Spawn. Go back and try again."); }
+  if (run !== spawnRun) return;
+  $("sp-code").textContent = go.code; $("sp-handle").textContent = go.handle; $("sp-open").disabled = false;
+  $("sp-open").onclick = async () => { try { await navigator.clipboard.writeText(go.code); toast("Code copied.", "success"); } catch {} window.open(go.openUrl, "_blank", "noopener"); };
+  say("Waiting for your message…");
+  while (run === spawnRun){
+    await new Promise((r) => setTimeout(r, 3000));
+    if (run !== spawnRun) return;
+    let r; try { r = await api("/api/auth/spawn-code/check", { method:"POST", body: JSON.stringify({ secret: go.secret, link: !!link }) }); }
+    catch (e){ if (/Still trying/.test(e.message || "") || e instanceof TypeError) { say("Spawn isn't answering. Still trying…"); continue; } spawnRun++; $("sp-state").textContent = e.message; return; }
+    if (run !== spawnRun) return;
+    if (r.status === "expired"){ spawnRun++; $("sp-state").textContent = "That code ran out. Go back and get a new one."; return; }
+    if (r.status === "done"){
+      spawnRun++;
+      if (link){ toast("Linked to " + (r.spawn && r.spawn.handle || "your Spawn ID") + ".", "success"); location.href = "/account"; return; }
+      return afterAuth(r);
+    }
+    say("Waiting for your message…");
+  }
+}
+$("btn-spawn").addEventListener("click", () => startSpawn(false));
+$("acct-link-spawn").addEventListener("click", () => startSpawn(true));
+$("sp-back").addEventListener("click", () => { spawnRun++; show($("sp-back").dataset.to || "choose"); });
+api("/api/auth/spawn-code").then((r) => { if (r.enabled) { $("btn-spawn").hidden = false; $("acct-link-spawn").hidden = false; } }).catch(() => {});
+
 $("btn-guest").addEventListener("click", () => {
   toast("Guest login is closed. Sign in with Discord, Google, or username.", "error");
 });
@@ -1771,6 +1817,7 @@ function renderConnectionList(conn){
     ["GitHub", conn.github],
     ["Grudge ID (Puter)", conn.puter],
     ["Phone", conn.phone],
+    ["Spawn ID", conn.spawn],
     ["Solana wallet", conn.solana],
   ];
   el.innerHTML = rows.map(([label, on]) =>
