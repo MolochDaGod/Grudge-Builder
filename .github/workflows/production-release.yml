@@ -105,17 +105,17 @@ jobs:
           fi
           # Full history of main. A shallow fetch can reject a real ancestor
           # or fail to prove that a side-branch commit is not on main.
-          git fetch --no-tags origin main
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           if [ -f "$(git rev-parse --git-path shallow)" ]; then
             echo "::error::Refusing production deploy. Main history is shallow, so ancestry cannot be proven. Nothing was deployed."
             exit 1
           fi
-          if ! git rev-parse --verify --quiet origin/main >/dev/null; then
-            echo "::error::Refusing production deploy. origin/main was not fetched. Nothing was deployed."
+          if ! git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}" >/dev/null; then
+            echo "::error::Refusing production deploy. refs/remotes/origin/main was not fetched. Nothing was deployed."
             exit 1
           fi
-          if ! git merge-base --is-ancestor "$sha" origin/main; then
-            echo "::error::Refusing production deploy. ${sha} is not reachable from origin/main. Nothing was deployed."
+          if ! git merge-base --is-ancestor "$sha" "refs/remotes/origin/main^{commit}"; then
+            echo "::error::Refusing production deploy. ${sha} is not reachable from refs/remotes/origin/main. Nothing was deployed."
             exit 1
           fi
           printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
@@ -125,7 +125,7 @@ jobs:
             echo "- Selected ref: \`${GITHUB_REF_NAME}\`"
             echo "- Commit source: \`${REF_SOURCE}\`"
             echo "- Resolved commit: \`${sha}\`"
-            echo "- Ancestry: reachable from origin/main"
+            echo "- Ancestry: reachable from refs/remotes/origin/main"
             echo "- Railway: project \`92f039ec-2cce-4e1e-b06a-dd0ac6256d70\`, environment \`production\`, service \`grudge-api\`"
             echo "- Vercel production client promote does not wait on the Railway job"
             echo ""
@@ -158,17 +158,17 @@ jobs:
           DEPLOY_SHA: ${{ needs.confirm.outputs.sha }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           if [ -f "$(git rev-parse --git-path shallow)" ]; then
             echo "::error::Refusing production deploy. Main history is shallow, so ancestry cannot be proven. Nothing was deployed."
             exit 1
           fi
-          if ! git rev-parse --verify --quiet origin/main >/dev/null; then
-            echo "::error::Refusing production deploy. origin/main was not fetched. Nothing was deployed."
+          if ! git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}" >/dev/null; then
+            echo "::error::Refusing production deploy. refs/remotes/origin/main was not fetched. Nothing was deployed."
             exit 1
           fi
-          if ! git merge-base --is-ancestor "$DEPLOY_SHA" origin/main; then
-            echo "::error::Refusing production deploy. ${DEPLOY_SHA} is not reachable from origin/main. Nothing was deployed."
+          if ! git merge-base --is-ancestor "$DEPLOY_SHA" "refs/remotes/origin/main^{commit}"; then
+            echo "::error::Refusing production deploy. ${DEPLOY_SHA} is not reachable from refs/remotes/origin/main. Nothing was deployed."
             exit 1
           fi
       - uses: actions/setup-node@v4

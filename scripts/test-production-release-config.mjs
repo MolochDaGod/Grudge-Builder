@@ -66,18 +66,23 @@ test('production deploys are manual, confirmed, and no other workflow uploads Ra
   assert.match(confirm, /GIT_REF: \$\{\{ inputs\.git_ref \}\}/);
   assert.match(confirm, /set -euo pipefail/);
   assert.match(confirm, /"\$CONFIRM" != "deploy-production"/);
-  assert.match(confirm, /git fetch --no-tags origin main/);
+  assert.match(confirm, /git fetch --no-tags origin \+refs\/heads\/main:refs\/remotes\/origin\/main/);
   assert.match(confirm, /git-path shallow/);
-  assert.match(confirm, /origin\/main was not fetched/);
-  assert.match(confirm, /git merge-base --is-ancestor "\$sha" origin\/main/);
+  assert.match(confirm, /git rev-parse --verify --quiet "refs\/remotes\/origin\/main\^\{commit\}"/);
+  assert.match(confirm, /git merge-base --is-ancestor "\$sha" "refs\/remotes\/origin\/main\^\{commit\}"/);
+  assert.doesNotMatch(confirm, /git fetch --no-tags origin main\n/);
+  assert.doesNotMatch(confirm, /merge-base --is-ancestor "\$sha" origin\/main/);
   assert.doesNotMatch(confirm, /run:[\s\S]*\$\{\{ inputs\./);
 
   const validate = jobBody(workflow, 'validate');
   assert.match(validate, /name: Only commits on main deploy/);
   assert.match(validate, /DEPLOY_SHA: \$\{\{ needs\.confirm\.outputs\.sha \}\}/);
   assert.match(validate, /set -euo pipefail/);
-  assert.match(validate, /git fetch --no-tags origin main/);
-  assert.match(validate, /git merge-base --is-ancestor "\$DEPLOY_SHA" origin\/main/);
+  assert.match(validate, /git fetch --no-tags origin \+refs\/heads\/main:refs\/remotes\/origin\/main/);
+  assert.match(validate, /git rev-parse --verify --quiet "refs\/remotes\/origin\/main\^\{commit\}"/);
+  assert.match(validate, /git merge-base --is-ancestor "\$DEPLOY_SHA" "refs\/remotes\/origin\/main\^\{commit\}"/);
+  assert.doesNotMatch(validate, /git fetch --no-tags origin main\n/);
+  assert.doesNotMatch(validate, /merge-base --is-ancestor "\$DEPLOY_SHA" origin\/main/);
 
   for (const name of ['deploy-api', 'deploy-client']) {
     const body = jobBody(workflow, name);
