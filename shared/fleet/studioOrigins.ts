@@ -58,6 +58,7 @@ export const STUDIO_HOSTS = [
   "play.grudge-studio.com",
   "poker.grudge-studio.com",
   "puter.grudge-studio.com",
+  "spawn.grudge-studio.com", // Spawn Agent Worker in the browser
   "story-gst.grudge-studio.com",
   "studio.grudge-studio.com",
   "survival.grudge-studio.com",
