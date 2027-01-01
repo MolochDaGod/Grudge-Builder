@@ -8441,9 +8441,7 @@ Your response must be valid JSON array only, no markdown or explanation.`;
       if (accountId) {
         account = await storage.getAccount(accountId);
       } else if (grudgeId) {
-        const normalized = grudgeId.trim().toUpperCase();
-        const [row] = await db.select().from(accounts).where(eq(accounts.grudgeId, normalized)).limit(1);
-        account = row;
+        account = await storage.getAccountByGrudgeId(String(grudgeId).trim().toUpperCase());
       } else {
         return res.status(400).json({ error: "grudgeId or accountId required" });
       }
@@ -8490,9 +8488,7 @@ Your response must be valid JSON array only, no markdown or explanation.`;
       if (accountId) {
         account = await storage.getAccount(accountId);
       } else if (grudgeId) {
-        const normalized = grudgeId.trim().toUpperCase();
-        const [row] = await db.select().from(accounts).where(eq(accounts.grudgeId, normalized)).limit(1);
-        account = row;
+        account = await storage.getAccountByGrudgeId(String(grudgeId).trim().toUpperCase());
       } else {
         return res.status(400).json({ error: "grudgeId or accountId required" });
       }
@@ -8553,7 +8549,7 @@ Your response must be valid JSON array only, no markdown or explanation.`;
         .select({
           accountId: accounts.id,
           displayName: accounts.displayName,
-          grudgeId: accounts.grudgeId,
+          grudgeId: sql<string | null>`COALESCE((SELECT grudge_id FROM users WHERE users.id = ${accounts.userId}), ${accounts.grudgeId})`,
           walletAddress: accounts.walletAddress,
           walletType: accounts.walletType,
           gbuxBalance: accounts.gbuxBalance,

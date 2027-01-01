@@ -9,11 +9,11 @@
 | Grudge ID (username and password, or a passkey) | always on |
 | Google | `GOOGLE_CLIENT_ID`. Without it, Google works through Puter |
 | Discord | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
-| Spawn ID | `SPAWN_LOGIN_AGENT_TOKEN` |
+| Spawn ID, and phone number | `SPAWN_LOGIN_AGENT_TOKEN`. Spawn signs people in by phone number or Google, so we send no texts ourselves |
 | Puter | always on |
 | itch.io | `ITCH_CLIENT_ID`, a public value. Make the app at itch.io/user/settings/oauth-apps with the address `https://id.grudge-studio.com/api/auth/itch/callback` |
 
-Telegram and phone stay under "More ways" for people who already use them. A Solana wallet is there too: the player signs a message to prove it is theirs. It is never needed, and an account gets no wallet of its own.
+Telegram and the optional Solana wallet stay under "More ways" for people who already use them. A Solana wallet is there too: the player signs a message to prove it is theirs. It is never needed, and an account gets no wallet of its own.
 Linking a wallet for NFTs is also on wallet.grudge-studio.com (`/api/wallet/link/*`).
 
 ## Drop-in

@@ -420,43 +420,6 @@
     showError('Guest login is closed. Sign in with Grudge ID.');
   }
 
-  // Phone
-  function sendPhoneCode() {
-    var phone = ($('grudgePhoneNum') || {}).value;
-    if (!phone) return showError('Enter a phone number');
-    showSuccess('Sending code\u2026');
-    fetch(AUTH_BASE + '/api/auth/phone/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: phone.trim() }),
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (!data.success) return showError(data.error || 'Failed to send code');
-        showSuccess('Code sent! Check your messages.');
-        var sec = $('grudgePhoneCodeSection');
-        if (sec) sec.style.display = '';
-      })
-      .catch(function (e) { showError('Network error: ' + e.message); });
-  }
-  function verifyPhoneCode() {
-    var phone = ($('grudgePhoneNum') || {}).value;
-    var code = ($('grudgePhoneCode') || {}).value;
-    if (!code) return showError('Enter the verification code');
-    showSuccess('Verifying\u2026');
-    fetch(AUTH_BASE + '/api/auth/phone/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: phone.trim(), code: code.trim() }),
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (!data.success) return showError(data.error || 'Invalid code');
-        onAuthSuccess(data, 'Signed in via phone');
-      })
-      .catch(function (e) { showError('Network error: ' + e.message); });
-  }
-
   // ── Form Mode Toggle ──────────────────────────────────────────────
   function setMode(mode) {
     var isSignIn = mode === 'signin';
@@ -465,11 +428,6 @@
     var bs = $('grudgeBtnSignIn'); if (bs) bs.classList.toggle('active', isSignIn);
     var br = $('grudgeBtnRegister'); if (br) br.classList.toggle('active', !isSignIn);
     clearMessages();
-  }
-
-  function togglePhone() {
-    var p = $('grudgePhonePanel');
-    if (p) p.style.display = p.style.display === 'none' ? '' : 'none';
   }
 
   // ── OAuth Callback Handler (runs on page load) ─────────────────────

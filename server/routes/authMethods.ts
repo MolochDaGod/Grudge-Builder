@@ -131,7 +131,6 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
       google: env.GOOGLE_CLIENT_ID?.trim() || null,
       discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
       telegram: true,
-      phone: !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER),
       spawn: !!env.SPAWN_LOGIN_AGENT_TOKEN?.trim(),
       itch: !!env.ITCH_CLIENT_ID?.trim(),
       wallet: true,
