@@ -90,6 +90,13 @@ test('production deploys are manual, confirmed, and no other workflow uploads Ra
     assert.match(body, /environment:\n {6}name: production\n/);
   }
 
+  const client = jobBody(workflow, 'deploy-client');
+  assert.match(client, /needs: \[confirm, validate, deploy-api\]/);
+  assert.match(client, /needs\.deploy-api\.result == 'success'/);
+  assert.doesNotMatch(client, /always\(\)/);
+  assert.doesNotMatch(workflow, /client may still ship/);
+  assert.doesNotMatch(workflow, /does not wait on the Railway job/);
+
   assert.match(workflow, /GitHub Environment named production/);
   assert.doesNotMatch(workflow, /RAILWAY_TOKEN repository secret/);
   assert.doesNotMatch(workflow, /save it as RAILWAY_TOKEN under GitHub Settings, Secrets and variables, Actions/);

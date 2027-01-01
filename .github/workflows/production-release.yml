@@ -15,7 +15,7 @@
 # that commit rather than whatever main moves to later. The confirm job
 # and the validate job each fetch origin/main in full and refuse any
 # commit that is not an ancestor of it before those deploy jobs can start.
-# The client promote does not wait on the Railway job.
+# The client promote waits until the Railway deploy succeeds.
 
 name: Production release — Grudge Warlords
 
@@ -127,7 +127,7 @@ jobs:
             echo "- Resolved commit: \`${sha}\`"
             echo "- Ancestry: reachable from refs/remotes/origin/main"
             echo "- Railway: project \`92f039ec-2cce-4e1e-b06a-dd0ac6256d70\`, environment \`production\`, service \`grudge-api\`"
-            echo "- Vercel production client promote does not wait on the Railway job"
+            echo "- Vercel production client promote waits until the Railway deploy succeeds"
             echo ""
             echo "The deploy jobs wait on the \`production\` environment. Approve them there to ship this commit."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -241,7 +241,7 @@ jobs:
           set -euo pipefail
           echo "Railway message: production ${DEPLOY_SHA}"
           if ! railway up --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT" --service "$RAILWAY_SERVICE" --message "production ${DEPLOY_SHA}"; then
-            echo "::error::railway up failed, so production grudge-api was not updated (the client may still ship). If the log says Unauthorized, RAILWAY_TOKEN was rejected. Save a production project token as the RAILWAY_TOKEN secret on the GitHub Environment named production (Settings, Environments, production). Do not store that token as a repository secret."
+            echo "::error::railway up failed, so production grudge-api was not updated and the client was not promoted. If the log says Unauthorized, RAILWAY_TOKEN was rejected. Save a production project token as the RAILWAY_TOKEN secret on the GitHub Environment named production (Settings, Environments, production). Do not store that token as a repository secret."
             exit 1
           fi
           for _ in $(seq 1 36); do
@@ -253,10 +253,10 @@ jobs:
           exit 1
 
   deploy-client:
-    # The site promote must not wait on Railway. A dead RAILWAY_TOKEN was
-    # skipping the client after validate had already passed.
-    needs: [confirm, validate]
-    if: needs.confirm.result == 'success' && needs.validate.result == 'success' && inputs.confirm == 'deploy-production'
+    # The client promote waits for the Railway deploy. A failed API deploy
+    # must not promote the site.
+    needs: [confirm, validate, deploy-api]
+    if: needs.confirm.result == 'success' && needs.validate.result == 'success' && needs.deploy-api.result == 'success' && inputs.confirm == 'deploy-production'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
