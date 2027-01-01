@@ -61,6 +61,11 @@ app.set('trust proxy', true);
 
 // ── CORS (shared config from server/cors.ts) ─────────────────────────────────
 app.use(applyPublicReadCors);
+// A game pass can be read from any address, so its preflight is answered before the studio list. No cookies.
+app.options("/api/passport/view", (_req, res) => {
+  res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400" });
+  res.sendStatus(204);
+});
 app.use(cors(GRUDGE_CORS_OPTIONS));
 
 // ── Rate limiting (per-IP and per-user with 429 responses) ────────────────────
@@ -117,8 +122,9 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+      // Answers hold login sessions, game passes and private data, so only an error's own message is logged.
+      if (res.statusCode >= 400 && typeof capturedJsonResponse?.error === "string") {
+        logLine += ` :: ${capturedJsonResponse.error.slice(0, 200)}`;
       }
 
       log(logLine);

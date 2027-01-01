@@ -470,6 +470,14 @@
       "destination": "https://grudge-api-production-0d46.up.railway.app/api/war/$1"
     },
     {
+      "source": "/api/passport",
+      "destination": "https://grudge-api-production-0d46.up.railway.app/api/passport"
+    },
+    {
+      "source": "/api/passport/(.*)",
+      "destination": "https://grudge-api-production-0d46.up.railway.app/api/passport/$1"
+    },
+    {
       "source": "/api/treaty",
       "destination": "https://grudge-api-production-0d46.up.railway.app/api/treaty"
     },

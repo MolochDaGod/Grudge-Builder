@@ -428,6 +428,8 @@ export const FLEET_GAME_DATA_API_PREFIXES = [
   "rewards",
   /** Treaty — Grudge ID account social (friends, DMs, groups) */
   "treaty",
+  /** Passport — one account, heroes and gear for every game */
+  "passport",
   "war",
   "telegram",
 ] as const;
@@ -489,6 +491,8 @@ export function buildFleetSatelliteRewrites(
     /** Treaty social SSOT — friends, DMs, groups, server chat for every fleet game */
     { source: "/api/treaty", destination: `${gameData}/api/treaty` },
     { source: "/api/treaty/:path*", destination: `${gameData}/api/treaty/:path*` },
+    { source: "/api/passport", destination: `${gameData}/api/passport` },
+    { source: "/api/passport/:path*", destination: `${gameData}/api/passport/:path*` },
     { source: "/api/fleet", destination: `${gameData}/api/fleet` },
     { source: "/api/fleet/:path*", destination: `${gameData}/api/fleet/:path*` },
     { source: "/api/health", destination: `${gameData}/api/health` },

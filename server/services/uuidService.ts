@@ -385,6 +385,10 @@ export class UUIDService {
   }
 
   async unequipUUID(grudgeUuid: string, accountId: string, characterId: string): Promise<void> {
+    if (!(await this.validateOwnership(grudgeUuid, accountId))) {
+      throw new Error(`UUID ${grudgeUuid} not owned by account ${accountId}`);
+    }
+
     await this.storage.logUuidEvent({
       grudgeUuid,
       eventType: "UNEQUIPPED",
