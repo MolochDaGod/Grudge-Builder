@@ -374,7 +374,9 @@
   // Spawn ID, itch.io, passkeys and the rest live on the Grudge ID page, which sends the player back here.
   function doMore() {
     showSuccess('Opening Grudge ID\u2026');
-    window.location.href = 'https://id.grudge-studio.com/login?redirect_uri=' + encodeURIComponent(window.location.origin + '/auth/callback');
+    var back = encodeURIComponent(new URL(AUTH_RETURN || window.GRUDGE_AUTH_RETURN || window.location.href, window.location.href).href.split('#')[0]);
+    window.location.href = (/^https?:/.test(AUTH_BASE) ? AUTH_BASE : 'https://id.grudge-studio.com') + '/login?redirect_uri=' + back +
+      '&redirect=' + back + '&return=' + back + '&origin=' + encodeURIComponent(window.location.origin);
   }
 
   // Puter Auth

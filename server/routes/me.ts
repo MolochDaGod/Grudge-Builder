@@ -226,6 +226,9 @@ export function registerMeRoutes(app: Express): void {
       }
 
       const linked = new Set(detectProviders(user.username));
+      const ways = await readConnections(user.id);
+      for (const way of ["google", "discord", "puter", "phone", "itch"] as const) if (ways[way]) linked.add(way);
+      if ((await readSpawnLink(user.id))?.spawnUserId) linked.add("spawn");
       if (user.email) linked.add("email");
 
       const labels: Record<string, string> = {

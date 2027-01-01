@@ -1153,6 +1153,8 @@ function refreshPuterButton(){
   }).catch(() => {});
 }
 
+/** itch.io always comes back to id.grudge-studio.com, so it has to start there too, whichever of our sites shows this page. */
+function oauthBase(provider){ return provider === "itch" && !isLocalHost(location.hostname) ? "https://id.grudge-studio.com" : CONFIG.apiBase; }
 function startOAuth(provider){
   // Fleet return: prefer app redirect_uri, then popup self handoff, then current origin
   let redirect;
@@ -1169,7 +1171,7 @@ function startOAuth(provider){
     "&redirect=" + encodeURIComponent(redirect) +
     "&redirect_uri=" + encodeURIComponent(redirect) +
     "&return_to=" + encodeURIComponent(redirect);
-  location.href = CONFIG.apiBase + "/api/auth/" + provider + "/start?" + q;
+  location.href = oauthBase(provider) + "/api/auth/" + provider + "/start?" + q;
 }
 /** Puter's window offers Google, Apple, Microsoft and Puter's own accounts. The server asks Puter who the token belongs to. */
 async function runPuterGrudgeLogin(btn){
@@ -1563,7 +1565,7 @@ function renderConnectionList(conn){
     await api("/api/auth/telegram-link", { method: "POST", body: JSON.stringify({ id_token }) }); await done("Telegram connected.");
   });
   way("Phone number", conn.phone, "", null);
-  way("itch.io", conn.itch, conn.itchName, providers.itch && (() => { location.href = CONFIG.apiBase + "/api/auth/itch/start?link=1"; }));
+  way("itch.io", conn.itch, conn.itchName, providers.itch && (() => { location.href = oauthBase("itch") + "/api/auth/itch/start?link=1"; }));
 }
 
 function isClaimedHandle(raw){
@@ -1645,6 +1647,7 @@ const LINK_RESULT = {
   connected: (w) => [w + " connected.", "success"],
   taken: (w) => ["That " + w + " account already opens a different Grudge account.", "error"],
   signin: (w) => ["Sign out and sign in once more, then connect " + w + ".", "error"],
+  cancelled: (w) => [w + " sign-in was cancelled.", ""],
   off: (w) => [w + " sign-in isn't switched on yet. Use another way.", "error"],
   failed: (w) => [w + " didn't finish. Try again.", "error"],
 };

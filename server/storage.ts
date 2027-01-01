@@ -1017,7 +1017,14 @@ export class DatabaseStorage implements IStorage {
     // No wallet here: an account is a Grudge ID and nothing else, and signing in never waits for a crypto service.
     // Minting makes the wallet itself when a player asks for it (nftMinting.ensureAccountWallet).
     const { generateGrudgeId } = await import("./services/walletHelper");
-    return this.createAccount({ userId, grudgeId: generateGrudgeId(userId) });
+    const user = await this.getUser(userId);
+    // One Grudge ID for the sign-in and the account. Two first requests at once: the second finds what the first made.
+    for (const grudgeId of new Set([user?.grudgeId || generateGrudgeId(userId), generateGrudgeId(userId)])) {
+      const [created] = await db.insert(accounts).values({ userId, grudgeId }).onConflictDoNothing().returning();
+      const account = created || (await this.getAccountByUserId(userId));
+      if (account) return account;
+    }
+    throw new Error("Could not open the account");
   }
 
   // Account inventory methods
