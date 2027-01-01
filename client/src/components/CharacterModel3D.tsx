@@ -114,7 +114,7 @@ export default function CharacterModel3D({
       controllerRef.current = controller;
 
       // Preload weapon-type animations
-      const animSet = getAnimationSet(modelUnit.weaponType);
+      const animSet = getAnimationSet(modelUnit.weaponType, modelUnit.skeleton);
       const animMap: Record<string, string> = {};
       for (const [state, def] of Object.entries(animSet)) {
         if (def) animMap[state] = (def as AnimationDef).file;
@@ -170,7 +170,7 @@ export default function CharacterModel3D({
     if (!controller) return;
 
     const modelUnit = getModelForCharacter(raceId, classId);
-    const animSet = getAnimationSet(modelUnit.weaponType);
+    const animSet = getAnimationSet(modelUnit.weaponType, modelUnit.skeleton);
     const animDef = animSet[animation];
 
     controller.play(animation, {

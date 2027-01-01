@@ -139,8 +139,8 @@ export class WarUnit {
 
       this.anim = new AnimationManager(loaded.scene);
       const weaponKey = (this.archetype.weaponType || 'sword') as WeaponType;
-      const animSet = getAnimationSet(weaponKey);
-      const unarmed = getAnimationSet('unarmed');
+      const animSet = getAnimationSet(weaponKey, 'bip001');
+      const unarmed = getAnimationSet('unarmed', 'bip001');
       const paths: Partial<Record<AnimState, string>> = {};
       const pick = (a?: { file: string }, b?: { file: string }) =>
         a?.file ? resolveModelUrl(a.file) : b?.file ? resolveModelUrl(b.file) : undefined;

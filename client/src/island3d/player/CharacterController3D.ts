@@ -52,6 +52,7 @@ import {
 } from '@shared/definitions/skillIntent';
 import { buildAnimLoadMap } from '@/lib/animation/animationCatalog';
 import { buildBip001AnimLoadMap } from '@/lib/animation/bip001DrcAnims';
+import { buildWeaponCombatLoadMap } from '@/lib/animation/weaponMoveSets';
 import { CharacterAnimOrchestrator } from '@/lib/animation/characterAnimOrchestrator';
 import { ExplorerAnimDriver } from '@/lib/animation/explorer/ExplorerAnimDriver';
 import { MotionDash } from '@/lib/animation/explorer/MotionDash';
@@ -874,6 +875,14 @@ export class CharacterController3D {
     if (Object.keys(animPaths).length > 0) {
       await this.animations.loadAnimations(animPaths);
     }
+
+    if (this.weaponType !== weaponType) return; // changed again while loading
+
+    // This weapon's own attacks, combos and skills go over the shared ones. A clip that
+    // doesn't load leaves the one above in place.
+    await this.animations.loadAnimations(
+      buildWeaponCombatLoadMap(weaponType) as Partial<Record<AnimState, string>>,
+    );
 
     // Fallback: legacy Mixamo GLB library if Bip001 failed entirely
     if (!this.animations.hasClip('idle')) {

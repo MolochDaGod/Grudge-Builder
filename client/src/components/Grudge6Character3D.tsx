@@ -158,7 +158,7 @@ export default function Grudge6Character3D({
       const controller = new AnimationController(loaded.mixer, loaded.scene);
       controllerRef.current = controller;
 
-      const animSet = getAnimationSet(weaponType);
+      const animSet = getAnimationSet(weaponType, "bip001");
       const animMap: Record<string, string> = {};
       for (const [state, def] of Object.entries(animSet)) {
         if (def) animMap[state] = (def as AnimationDef).file;
@@ -230,7 +230,7 @@ export default function Grudge6Character3D({
   useEffect(() => {
     const controller = controllerRef.current;
     if (!controller) return;
-    const animSet = getAnimationSet(weaponType);
+    const animSet = getAnimationSet(weaponType, "bip001");
     const animDef = animSet[animation];
     controller.play(animation, {
       loop: animDef?.loop ?? true,

@@ -199,7 +199,7 @@ async function loadSingleNPC(
 
     // Play idle animation
     let currentAction: THREE.AnimationAction | null = null;
-    const animSet = getAnimationSet(modelUnit.weaponType);
+    const animSet = getAnimationSet(modelUnit.weaponType, modelUnit.skeleton);
     if (animSet.idle) {
       try {
         const idleClip = await loadAnimationClip(animSet.idle.file);

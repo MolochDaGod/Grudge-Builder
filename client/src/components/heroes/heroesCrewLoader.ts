@@ -102,7 +102,7 @@ async function loadGrudge6(hero: Character): Promise<CrewLoaded> {
 
   const controller = new AnimationController(loaded.mixer, loaded.scene);
   const weaponType = weaponTypeFromModel3d(model3d, hero.classId) as WeaponType;
-  const animSet = getAnimationSet(weaponType);
+  const animSet = getAnimationSet(weaponType, "bip001");
   const animMap: Record<string, string> = {};
   for (const [state, def] of Object.entries(animSet)) {
     if (def) animMap[state] = (def as AnimationDef).file;

@@ -650,7 +650,7 @@ export class TownNPCController {
       }
 
       // Load idle/walk animations from unarmed set
-      const animSet = getAnimationSet(manifest.weaponType);
+      const animSet = getAnimationSet(manifest.weaponType, manifest.skeleton);
       const animPaths: Partial<Record<AnimState, string>> = {};
       if (animSet.idle) animPaths.idle = resolveModelUrl(animSet.idle.file);
       if (animSet.run) animPaths.walk = resolveModelUrl(animSet.run.file);
