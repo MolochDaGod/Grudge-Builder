@@ -30,6 +30,7 @@ export const STUDIO_HOSTS = [
   "fleet.grudge-studio.com",
   "forge.grudge-studio.com",
   "game.grudge-studio.com",
+  "games.grudge-studio.com", // Grudge Studio Arcade, same files as spawn.puter.site
   "grok-builder.grudge-studio.com",
   "grudachain.grudge-studio.com",
   "grudge-arena.grudge-studio.com",
