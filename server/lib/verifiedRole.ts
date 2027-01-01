@@ -16,11 +16,12 @@ export const ROLE_VERSION = 2;
 export type Proof = { puterUsername?: string | null; email?: string | null };
 
 export function proofFor(p: Proof): string | null {
-  if (p.puterUsername && isStudioAdminRole(resolveStudioRole({ username: p.puterUsername }))) {
-    return `puter:${normalizeAdminToken(p.puterUsername)}`;
+  const byName = resolveStudioRole({ username: p.puterUsername });
+  const byEmail = resolveStudioRole({ email: p.email });
+  if (isStudioAdminRole(byEmail) && (byEmail === "master" || !isStudioAdminRole(byName))) {
+    return `email:${normalizeAdminToken(p.email)}`;
   }
-  if (p.email && isStudioAdminRole(resolveStudioRole({ email: p.email }))) return `email:${normalizeAdminToken(p.email)}`;
-  return null;
+  return isStudioAdminRole(byName) ? `puter:${normalizeAdminToken(p.puterUsername)}` : null;
 }
 
 export function roleForProof(proof: string | null | undefined, grudgeId?: string | null): StudioRole {
@@ -44,8 +45,14 @@ export function isReservedEmail(email: string | null | undefined): boolean {
 /** Saves the proof after a confirmed sign-in, when it is one that gives admin rights. */
 export async function rememberProof(userId: string, p: Proof): Promise<void> {
   const proof = proofFor(p);
-  const pool = proof ? await database() : null;
-  if (pool) await pool.query(`UPDATE users SET studio_proof = $2 WHERE id = $1`, [userId, proof]);
+  const pool = await database();
+  if (!pool) return;
+  if (!proof) {
+    // A Puter account that changed its name no longer stands for the old one.
+    if (p.puterUsername) await pool.query(`UPDATE users SET studio_proof = NULL WHERE id = $1 AND studio_proof LIKE 'puter:%'`, [userId]);
+    return;
+  }
+  await pool.query(`UPDATE users SET studio_proof = $2 WHERE id = $1`, [userId, proof]);
 }
 
 /**
@@ -57,7 +64,9 @@ export async function sessionFacts(userId: string): Promise<{ role: StudioRole; 
   if (!pool) return { role: "player", email: null };
   const { rows } = await pool.query(
     `SELECT studio_proof, grudge_id,
-            CASE WHEN email_verified_at IS NOT NULL OR lower(email) = lower(discord_email) THEN lower(email) END AS email
+            CASE WHEN email_verified_at IS NOT NULL THEN lower(email)
+                 WHEN discord_verified THEN lower(discord_email)
+                 WHEN puter_email_verified THEN lower(puter_email) END AS email
      FROM users WHERE id = $1 LIMIT 1`,
     [userId],
   );

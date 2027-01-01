@@ -59,7 +59,7 @@ router.get("/queue/job/:id", (req, res) => {
   res.json(job);
 });
 
-router.post("/queue/clear", (_req, res) => {
+router.post("/queue/clear", requireAdmin, (_req, res) => {
   imageStorageService.clearCompletedJobs();
   res.json({ success: true });
 });
@@ -88,7 +88,7 @@ router.post("/upload/single", requireAdmin, async (req, res) => {
   }
 });
 
-router.post("/upload/base64", async (req, res) => {
+router.post("/upload/base64", requireAdmin, async (req, res) => {
   try {
     const { data, fileName, category } = req.body;
     

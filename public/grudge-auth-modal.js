@@ -79,7 +79,7 @@
           '<div id="grudgeFormRegister" style="display:none">' +
             '<input class="grudge-auth-field" id="grudgeRegUser" placeholder="Username (3\u201320 chars)" />' +
             '<input class="grudge-auth-field" id="grudgeRegEmail" placeholder="Email" type="email" />' +
-            '<input class="grudge-auth-field" id="grudgeRegPass" type="password" placeholder="Password (4+ chars)" />' +
+            '<input class="grudge-auth-field" id="grudgeRegPass" type="password" placeholder="Password (8+ characters)" />' +
             '<button class="grudge-btn-gold" onclick="window._grudgeAuth.doRegister()">Create Account</button>' +
           '</div>' +
 

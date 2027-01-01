@@ -5,7 +5,14 @@ import { ProofError, forgetTelegramKeys, verifyPuterToken, verifyTelegramIdToken
 import { ROLE_VERSION, isAdminClaims, isReservedEmail, isReservedName, proofFor, roleForProof } from "./lib/verifiedRole";
 
 const TOKEN = "a-puter-token-that-is-long-enough";
-const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+/** Answers only the request we expect, so a wrong address or a missing token fails the test. */
+const answer = (status: number, body: unknown) =>
+  (async (url: string, init?: RequestInit) => {
+    if (url === "https://api.puter.com/whoami") {
+      if (new Headers(init?.headers).get("Authorization") !== `Bearer ${TOKEN}`) throw new Error("token not sent");
+    } else if (url !== "https://oauth.telegram.org/.well-known/jwks.json") throw new Error(`unexpected address ${url}`);
+    return new Response(JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
 
 describe("Puter sign-in", () => {
   it("uses what Puter says, and only a confirmed email", async () => {
@@ -48,6 +55,7 @@ describe("studio rights", () => {
   it("come only from a confirmed name or email on the list", () => {
     expect(proofFor({ puterUsername: "MolochDaDev" })).toBe("puter:molochdadev");
     expect(proofFor({ puterUsername: "someone", email: "x@y.z" })).toBeNull();
+    expect(proofFor({ puterUsername: "MolochDaDev", email: "grudgedev@gmail.com" })).toBe("email:grudgedev@gmail.com");
     expect(roleForProof("puter:molochdadev")).toBe("admin");
     expect(roleForProof("puter:someone")).toBe("player");
     expect(roleForProof("molochdadev")).toBe("player");

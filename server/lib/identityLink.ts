@@ -104,7 +104,8 @@ export async function findUserByEmail(email: string): Promise<IdentityUser | nul
             auth_method, display_name, is_admin
      FROM users
      WHERE (lower(email) = $1 AND email_verified_at IS NOT NULL)
-        OR lower(discord_email) = $1
+        OR (lower(discord_email) = $1 AND discord_verified)
+        OR (lower(puter_email) = $1 AND puter_email_verified)
      ORDER BY
        CASE WHEN grudge_id LIKE 'GRUDGE_%' THEN 0 ELSE 1 END,
        CASE WHEN lower(username) IN ('grudachain','molochdadev') THEN 0 ELSE 1 END,
@@ -156,6 +157,7 @@ export async function setTypedEmail(userId: string, email: string): Promise<void
   );
 }
 
+/** `email` must be one the provider itself confirmed: it is what later joins accounts together. */
 export async function stampDiscordLink(
   userId: string,
   discord: { id: string; username?: string | null; email?: string | null },
@@ -166,6 +168,7 @@ export async function stampDiscordLink(
        discord_id = $2,
        discord_username = $3,
        discord_email = COALESCE($4, discord_email),
+       discord_verified = COALESCE(discord_verified, false) OR $4::text IS NOT NULL,
        email = COALESCE(email, $4),
        email_verified_at = CASE WHEN $4::text IS NOT NULL AND (email IS NULL OR lower(email) = $4)
                                 THEN COALESCE(email_verified_at, NOW()) ELSE email_verified_at END,
@@ -176,6 +179,7 @@ export async function stampDiscordLink(
   );
 }
 
+/** `email` must be one the provider itself confirmed: it is what later joins accounts together. */
 export async function stampPuterLink(
   userId: string,
   puter: { id: string; username?: string | null; email?: string | null },
@@ -186,6 +190,7 @@ export async function stampPuterLink(
        puter_user_id = $2,
        puter_username = $3,
        puter_email = COALESCE($4, puter_email),
+       puter_email_verified = COALESCE(puter_email_verified, false) OR $4::text IS NOT NULL,
        puter_linked_at = COALESCE(puter_linked_at, NOW()),
        email = COALESCE(email, $4),
        email_verified_at = CASE WHEN $4::text IS NOT NULL AND (email IS NULL OR lower(email) = $4)

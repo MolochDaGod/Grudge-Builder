@@ -60,11 +60,7 @@ function isWriter(req: Request): boolean {
     const headerPw = req.get("X-Admin-Password");
     return !!adminPw && !!headerPw && adminPw === headerPw;
   }
-  return (
-    isAdminClaims(p) ||
-    p.accountLevel === "master_admin" ||
-    p.accountLevel === "admin"
-  );
+  return isAdminClaims(p);
 }
 
 // ---------------------------------------------------------------------------

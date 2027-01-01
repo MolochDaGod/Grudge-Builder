@@ -3460,6 +3460,10 @@ export const AI_ANALYZED_SPRITES = ${JSON.stringify(manifestEntries, null, 2)};`
   app.use(
     "/api/images",
     (req: Request, _res: Response, next: NextFunction) => {
+      // This page sends the session cookie. SameSite=Lax keeps other sites from using it here.
+      const bearer = req.get("Authorization") || req.get("X-Session-Token");
+      const cookie = bearer ? null : /(?:^|;\s*)grudge_auth_token=([^;]+)/.exec(req.get("Cookie") || "");
+      if (cookie) req.headers.authorization = `Bearer ${decodeURIComponent(cookie[1])}`;
       (req as any).studioAdmin = isAdmin(req);
       next();
     },
