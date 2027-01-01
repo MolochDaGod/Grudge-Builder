@@ -43,3 +43,61 @@ test('production release workflow verifies and probes apex production domains', 
   assert.match(workflow, /vercel deploy --prebuilt --prod --skip-domain --yes/);
   assert.match(workflow, /vercel promote "\$RELEASE_URL" --yes/);
 });
+
+function jobBody(workflow, name) {
+  const marker = `\n  ${name}:\n`;
+  const start = workflow.indexOf(marker);
+  assert.ok(start >= 0, `missing job ${name}`);
+  const rest = workflow.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z0-9-]+:\n/);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+}
+
+test('production deploys are manual, confirmed, and no other workflow uploads Railway', () => {
+  const workflowDir = path.join(root, '.github/workflows');
+  const workflow = fs.readFileSync(path.join(workflowDir, 'production-release.yml'), 'utf8');
+  const onBlock = workflow.slice(workflow.indexOf('\non:\n'), workflow.indexOf('\nconcurrency:'));
+  const triggerKeys = [...onBlock.matchAll(/^ {2}([A-Za-z0-9_]+):/gm)].map((match) => match[1]);
+  assert.deepEqual(triggerKeys, ['workflow_dispatch']);
+  assert.match(onBlock, /confirm:\n\s+description:.*\n\s+required: true/);
+
+  const confirm = jobBody(workflow, 'confirm');
+  assert.match(confirm, /CONFIRM: \$\{\{ inputs\.confirm \}\}/);
+  assert.match(confirm, /GIT_REF: \$\{\{ inputs\.git_ref \}\}/);
+  assert.match(confirm, /set -euo pipefail/);
+  assert.match(confirm, /"\$CONFIRM" != "deploy-production"/);
+  assert.match(confirm, /git fetch --no-tags origin main/);
+  assert.match(confirm, /git-path shallow/);
+  assert.match(confirm, /origin\/main was not fetched/);
+  assert.match(confirm, /git merge-base --is-ancestor "\$sha" origin\/main/);
+  assert.doesNotMatch(confirm, /run:[\s\S]*\$\{\{ inputs\./);
+
+  const validate = jobBody(workflow, 'validate');
+  assert.match(validate, /name: Only commits on main deploy/);
+  assert.match(validate, /DEPLOY_SHA: \$\{\{ needs\.confirm\.outputs\.sha \}\}/);
+  assert.match(validate, /set -euo pipefail/);
+  assert.match(validate, /git fetch --no-tags origin main/);
+  assert.match(validate, /git merge-base --is-ancestor "\$DEPLOY_SHA" origin\/main/);
+
+  for (const name of ['deploy-api', 'deploy-client']) {
+    const body = jobBody(workflow, name);
+    assert.match(body, /inputs\.confirm == 'deploy-production'/);
+    assert.match(body, /environment:\n {6}name: production\n/);
+  }
+
+  assert.match(workflow, /GitHub Environment named production/);
+  assert.doesNotMatch(workflow, /RAILWAY_TOKEN repository secret/);
+  assert.doesNotMatch(workflow, /save it as RAILWAY_TOKEN under GitHub Settings, Secrets and variables, Actions/);
+
+  for (const file of fs.readdirSync(workflowDir).filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'))) {
+    const text = fs.readFileSync(path.join(workflowDir, file), 'utf8');
+    if (file === 'production-release.yml') {
+      assert.match(text, /railway up --ci/);
+      continue;
+    }
+    assert.equal(text.includes('railway up'), false, `${file} must not run railway up`);
+    assert.equal(text.includes('@railway/cli'), false, `${file} must not install the Railway CLI`);
+    assert.equal(text.includes('92f039ec-2cce-4e1e-b06a-dd0ac6256d70'), false, `${file} must not target the production Railway project`);
+    assert.equal(/--service\s+grudge-api/.test(text), false, `${file} must not deploy service grudge-api`);
+  }
+});
