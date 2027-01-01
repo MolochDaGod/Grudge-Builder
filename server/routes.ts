@@ -34,6 +34,7 @@ import {
 import { registerAuthRoutes } from "./routes/auth";
 import { registerWalletRoutes } from "./routes/wallet";
 import { registerTreatyRoutes } from "./routes/treaty";
+import { registerPassportRoutes } from "./routes/passport";
 import { registerShipRoutes } from "./routes/ships";
 import { registerTelegramRoutes } from "./telegramRoutes";
 import { registerAdminIdentityBackfillRoutes } from "./routes/adminIdentityBackfill";
@@ -205,6 +206,36 @@ function requireAuth(req: Request, res: Response, next: NextFunction): void {
   requireAuthFailClosed(req, res, next);
 }
 
+/**
+ * Middleware, after requireAuth: item records belong to the signed-in player's account.
+ * Any account id sent by the browser is replaced, and a hero must be the player's own.
+ */
+async function useOwnAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const userId = authenticatedUserId(req);
+    if (!userId) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    const account = await storage.getOrCreateAccountForUser(userId);
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    if (body.characterId) {
+      const hero = await storage.getCharacter(String(body.characterId));
+      if (!hero || hero.userId !== userId) {
+        res.status(403).json({ error: "Character does not belong to your account" });
+        return;
+      }
+    }
+    body.accountId = account.id;
+    body.fromAccountId = account.id;
+    req.body = body;
+    (req as any).accountId = account.id;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 /** Middleware: require admin */
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   if (!isAdmin(req)) {
@@ -342,6 +373,7 @@ export async function registerRoutes(
   registerWalletRoutes(app);
   registerShipRoutes(app, requireAuth);
   registerTreatyRoutes(app);
+  registerPassportRoutes(app);
   registerAdminIdentityBackfillRoutes(app);
   const { registerBuildLayoutRoutes } = await import("./routes/buildLayout");
   registerBuildLayoutRoutes(app);
@@ -1464,8 +1496,12 @@ export async function registerRoutes(
       }
       if (handle !== undefined) safeUpdates.displayName = handle;
       if (displayName !== undefined && handle === undefined) safeUpdates.displayName = displayName;
-      if (gold !== undefined) safeUpdates.gold = gold;
-      if (premiumCurrency !== undefined) safeUpdates.premiumCurrency = premiumCurrency;
+      // Money changes through purchases, trades and rewards, never through the player's own profile.
+      if (isAdmin(req)) {
+        if (Number.isInteger(gold) && gold >= 0) safeUpdates.gold = gold;
+        if (Number.isInteger(premiumCurrency) && premiumCurrency >= 0) safeUpdates.premiumCurrency = premiumCurrency;
+      }
+      if (!Object.keys(safeUpdates).length) return res.json(account);
 
       const updated = await storage.updateAccount(account.id, safeUpdates);
       res.json(updated);
@@ -7235,7 +7271,7 @@ Also suggest metadata values in this exact JSON format:
   // ==================== UUID Ledger Routes ====================
 
   // POST /api/ledger/event - Log a UUID event
-  app.post("/api/ledger/event", requireAuth, async (req, res) => {
+  app.post("/api/ledger/event", requireAdmin, async (req, res) => {
     try {
       const { 
         grudgeUuid, 
@@ -7343,7 +7379,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // GET /api/ledger/search - Search ledger with filters
-  app.get("/api/ledger/search", requireAuth, async (req, res) => {
+  app.get("/api/ledger/search", requireAuth, useOwnAccount, async (req, res) => {
     try {
       const { 
         accountId, 
@@ -7357,7 +7393,7 @@ Also suggest metadata values in this exact JSON format:
       } = req.query;
 
       const results = await storage.searchUuidLedger({
-        accountId: accountId as string,
+        accountId: isAdmin(req) ? (accountId as string) : (req as any).accountId,
         characterId: characterId as string,
         eventType: eventType as any,
         itemId: itemId as string,
@@ -7378,10 +7414,13 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // GET /api/ledger/account/:accountId - Get all UUIDs for an account
-  app.get("/api/ledger/account/:accountId", requireAuth, async (req, res) => {
+  app.get("/api/ledger/account/:accountId", requireAuth, useOwnAccount, async (req, res) => {
     try {
       const { accountId } = req.params;
       const { state } = req.query;
+      if (accountId !== (req as any).accountId && !isAdmin(req)) {
+        return res.status(403).json({ error: "These records belong to another account" });
+      }
 
       const uuids = await storage.getAccountUuids(
         accountId, 
@@ -7413,7 +7452,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/ledger/craft - Handle crafting with UUID validation
-  app.post("/api/ledger/craft", requireAuth, async (req, res) => {
+  app.post("/api/ledger/craft", requireAuth, useOwnAccount, async (req, res) => {
     try {
       const { 
         accountId, 
@@ -7537,7 +7576,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/ledger/upgrade - Handle item upgrade with UUID archival
-  app.post("/api/ledger/upgrade", requireAuth, async (req, res) => {
+  app.post("/api/ledger/upgrade", requireAuth, useOwnAccount, async (req, res) => {
     try {
       const { 
         accountId, 
@@ -7683,7 +7722,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/crafting/craft — Full crafting pipeline with UUID validation
-  app.post("/api/crafting/craft", requireAuth, async (req: any, res) => {
+  app.post("/api/crafting/craft", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       if (!accountId) return res.status(401).json({ error: "accountId required" });
@@ -7731,7 +7770,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/rewards/grant — Grant UUID-stamped items as rewards
-  app.post("/api/rewards/grant", requireAuth, async (req: any, res) => {
+  app.post("/api/rewards/grant", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       if (!accountId) return res.status(401).json({ error: "accountId required" });
@@ -7761,11 +7800,14 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/uuid/transfer — Transfer item ownership
-  app.post("/api/uuid/transfer", requireAuth, async (req: any, res) => {
+  app.post("/api/uuid/transfer", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const { grudgeUuid, fromAccountId, toAccountId, sourceRef } = req.body;
       if (!grudgeUuid || !fromAccountId || !toAccountId) {
-        return res.status(400).json({ error: "grudgeUuid, fromAccountId, toAccountId required" });
+        return res.status(400).json({ error: "grudgeUuid and toAccountId required" });
+      }
+      if (!(await storage.getAccount(toAccountId))) {
+        return res.status(404).json({ error: "That account does not exist" });
       }
 
       await uuidService.transferUUID({ grudgeUuid, fromAccountId, toAccountId, sourceRef });
@@ -7778,7 +7820,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/uuid/equip — Log equip event
-  app.post("/api/uuid/equip", requireAuth, async (req: any, res) => {
+  app.post("/api/uuid/equip", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       const { grudgeUuid, characterId } = req.body;
@@ -7789,12 +7831,12 @@ Also suggest metadata values in this exact JSON format:
       res.json({ success: true });
     } catch (error: any) {
       console.error("Error equipping:", error);
-      res.status(500).json({ error: error.message || "Equip failed" });
+      res.status(/not owned/.test(error.message || "") ? 403 : 500).json({ error: error.message || "Equip failed" });
     }
   });
 
   // POST /api/uuid/unequip — Log unequip event
-  app.post("/api/uuid/unequip", requireAuth, async (req: any, res) => {
+  app.post("/api/uuid/unequip", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       const { grudgeUuid, characterId } = req.body;
@@ -7805,12 +7847,12 @@ Also suggest metadata values in this exact JSON format:
       res.json({ success: true });
     } catch (error: any) {
       console.error("Error unequipping:", error);
-      res.status(500).json({ error: error.message || "Unequip failed" });
+      res.status(/not owned/.test(error.message || "") ? 403 : 500).json({ error: error.message || "Unequip failed" });
     }
   });
 
   // POST /api/uuid/destroy — Permanently destroy an item
-  app.post("/api/uuid/destroy", requireAuth, async (req: any, res) => {
+  app.post("/api/uuid/destroy", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       const { grudgeUuid, reason } = req.body;
@@ -7819,12 +7861,12 @@ Also suggest metadata values in this exact JSON format:
       res.json({ success: true, destroyed: grudgeUuid });
     } catch (error: any) {
       console.error("Error destroying UUID:", error);
-      res.status(500).json({ error: error.message || "Destroy failed" });
+      res.status(/not owned/.test(error.message || "") ? 403 : 500).json({ error: error.message || "Destroy failed" });
     }
   });
 
   // POST /api/uuid/upgrade — Upgrade item tier (archive old, create new)
-  app.post("/api/uuid/upgrade", requireAuth, async (req: any, res) => {
+  app.post("/api/uuid/upgrade", requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       const { oldUuid, newSlot, newTier, newItemId, newItemName, characterId } = req.body;
@@ -7845,7 +7887,7 @@ Also suggest metadata values in this exact JSON format:
       res.json({ success: true, ...result });
     } catch (error: any) {
       console.error("Error upgrading UUID:", error);
-      res.status(500).json({ error: error.message || "Upgrade failed" });
+      res.status(/not owned/.test(error.message || "") ? 403 : 500).json({ error: error.message || "Upgrade failed" });
     }
   });
 
