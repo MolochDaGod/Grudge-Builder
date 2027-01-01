@@ -26,6 +26,8 @@ export type IdentityUser = {
   puter_email?: string | null;
   spawn_user_id?: string | null;
   spawn_username?: string | null;
+  google_id?: string | null;
+  itch_id?: string | null;
   auth_method?: string | null;
   display_name?: string | null;
   is_admin?: boolean | null;
@@ -62,6 +64,8 @@ function mapRow(r: Record<string, unknown>): IdentityUser {
     puter_email: (r.puter_email as string | null) ?? null,
     spawn_user_id: (r.spawn_user_id as string | null) ?? null,
     spawn_username: (r.spawn_username as string | null) ?? null,
+    google_id: (r.google_id as string | null) ?? null,
+    itch_id: (r.itch_id as string | null) ?? null,
     auth_method: (r.auth_method as string | null) ?? null,
     display_name: (r.display_name as string | null) ?? null,
     is_admin: Boolean(r.is_admin),
@@ -79,14 +83,8 @@ async function q<T extends Record<string, unknown> = Record<string, unknown>>(
 
 /** Full user row including production link columns. */
 export async function fetchIdentityUserById(id: string): Promise<IdentityUser | null> {
-  const rows = await q(
-    `SELECT id, username, password, grudge_id, email,
-            discord_id, discord_username, discord_email,
-            puter_user_id, puter_username, puter_email,
-            auth_method, display_name, is_admin
-     FROM users WHERE id = $1 LIMIT 1`,
-    [id],
-  );
+  // Every column: mapRow takes what it knows, so a newer way to sign in can't break the older ones.
+  const rows = await q(`SELECT * FROM users WHERE id = $1 LIMIT 1`, [id]);
   return rows[0] ? mapRow(rows[0]) : null;
 }
 
@@ -610,10 +608,54 @@ export async function resolveGoogleIdentity(google: {
       .insert(users)
       .values({ username: `google:${google.id}`, password, grudgeId: generateGrudgeId(), email: google.email || null })
       .onConflictDoNothing();
+    await markMadeBy("google", `google:${google.id}`);
     user = await findUserByGoogleId(google.id);
     if (!user) throw new Error("Failed to create Google-linked Grudge account");
   }
   await stampGoogleLink(user.id, google);
+  return { user, isNew };
+}
+
+/** The password of a new account is random and nobody knows it, so the account page must not offer it after a username is picked. */
+async function markMadeBy(method: string, username: string): Promise<void> {
+  await q(`UPDATE users SET auth_method = $1 WHERE username = $2 AND auth_method IS NULL`, [method, username]);
+}
+
+async function findUserByItchId(itchId: string): Promise<IdentityUser | null> {
+  const rows = await q(`SELECT ${IDENTITY_COLUMNS} FROM users WHERE itch_id = $1 OR username = $2 ORDER BY (itch_id = $1) DESC NULLS LAST LIMIT 1`, [
+    itchId,
+    `itch:${itchId}`,
+  ]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
+/** itch.io gives no email, so the itch.io id is the only thing that can match an account. */
+export async function stampItchLink(userId: string, itch: { id: string; username: string }): Promise<void> {
+  const taken = new LinkConflict("This itch.io account already opens a different Grudge account.");
+  const owner = await findUserByItchId(itch.id);
+  if (owner && owner.id !== userId) throw taken;
+  const saved = await q(
+    `UPDATE users SET itch_id = $2, itch_username = $3, last_login_at = NOW()
+     WHERE id = $1 AND (itch_id IS NULL OR itch_id = $2) RETURNING id`,
+    [userId, itch.id, itch.username],
+  ).catch((e) => {
+    throw e?.code === "23505" ? taken : e; // two people connecting the same itch.io account at once
+  });
+  if (!saved.length) throw new LinkConflict("This Grudge account already has another itch.io account.");
+}
+
+/** Known itch.io id, else a new account. */
+export async function resolveItchIdentity(itch: { id: string; username: string }): Promise<{ user: IdentityUser; isNew: boolean }> {
+  let user = await findUserByItchId(itch.id);
+  const isNew = !user;
+  if (!user) {
+    const password = await hashPassword(crypto.randomBytes(32).toString("hex"));
+    await db.insert(users).values({ username: `itch:${itch.id}`, password, grudgeId: generateGrudgeId() }).onConflictDoNothing();
+    await markMadeBy("itch", `itch:${itch.id}`);
+    user = await findUserByItchId(itch.id);
+    if (!user) throw new Error("Failed to create itch.io-linked Grudge account");
+  }
+  await stampItchLink(user.id, itch);
   return { user, isNew };
 }
 
@@ -648,7 +690,7 @@ export async function markHasPassword(userId: string): Promise<void> {
 export async function readConnections(userId: string) {
   const [u] = await q(
     `SELECT username, email, email_verified_at, discord_id, discord_username, puter_user_id, puter_username, google_id,
-            has_password, auth_method FROM users WHERE id = $1`,
+            itch_id, itch_username, has_password, auth_method FROM users WHERE id = $1`,
     [userId],
   );
   const [tg] = await q(
@@ -659,7 +701,7 @@ export async function readConnections(userId: string) {
   const is = (prefix: string) => name.startsWith(`${prefix}:`);
   return {
     // People who came in another way can pick a username without ever setting a password.
-    password: u?.has_password === true || (!u?.auth_method && !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):|^(guest|puter)_/i.test(name)),
+    password: u?.has_password === true || (!u?.auth_method && !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram|itch):|^(guest|puter)_/i.test(name)),
     emailConfirmed: !!u?.email_verified_at,
     google: !!u?.google_id || is("google"),
     discord: !!u?.discord_id || is("discord"),
@@ -669,6 +711,8 @@ export async function readConnections(userId: string) {
     telegram: !!tg || is("telegram"),
     telegramName: (tg?.telegram_username as string) || null,
     phone: is("phone"),
+    itch: !!u?.itch_id || is("itch"),
+    itchName: (u?.itch_username as string) || null,
   };
 }
 
@@ -679,8 +723,10 @@ export function listLinkedProviders(user: IdentityUser): string[] {
   if (user.puter_user_id || user.username?.startsWith("puter:")) p.add("puter");
   if (user.spawn_user_id || user.username?.startsWith("spawn:")) p.add("spawn");
   if (user.username?.startsWith("telegram:")) p.add("telegram");
-  if (user.username?.startsWith("wallet:")) p.add("phantom");
+  if (user.google_id || user.username?.startsWith("google:")) p.add("google");
+  if (user.itch_id || user.username?.startsWith("itch:")) p.add("itch");
   if (user.username?.startsWith("phone:")) p.add("phone");
+  if (user.username?.startsWith("wallet:")) p.add("phantom");
   if (user.email) p.add("email");
   if (p.size === 0) p.add("grudge");
   return [...p];

@@ -127,7 +127,7 @@ workers/
 - **GBUX**: In-game currency, stored in `accounts.gbux_balance`
 - **Swap**: SOL↔GBUX via `/api/exchange/swap` (1% deposit, 5% withdrawal fee)
 - **UUID**: Every item gets a `GRUDGE-UUID` (slot-tier-itemId-timestamp-counter)
-- **Wallets**: Crossmint custodial Solana wallets auto-created per account
+- **Wallets**: optional. Grudge ID never needs or makes one; minting an NFT makes a Crossmint Solana wallet
 
 ## What's Being Built (Game Vision)
 Conan Exiles survival + open water pirate adventures:

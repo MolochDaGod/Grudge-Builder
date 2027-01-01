@@ -6,7 +6,6 @@
  *
  * Endpoints:
  *   POST /api/auth/puter             — Puter UUID login (also used for guest)
- *   POST /api/auth/wallet            — Solana wallet address login
  *   POST /api/auth/login             — Username + password
  *   POST /api/auth/register          — Create account with username + password
  *   GET  /api/auth/verify            — Verify JWT token
@@ -73,6 +72,7 @@ import {
 import { verifySpawnToken, SpawnTokenError, type SpawnAccount } from "../lib/spawnIdentity";
 import { SpawnCodeLogin } from "../lib/spawnCodeLogin";
 import { registerAuthMethods } from "./authMethods";
+import { registerItchLogin } from "./itchLogin";
 import {
   verifyTelegramLoginWidget,
   telegramBotUsername,
@@ -311,16 +311,18 @@ async function signToken(payload: { userId: string; grudgeId: string; username: 
 
 /**
  * Detect linked auth providers — prefer production link columns when present.
- * Falls back to username prefixes: puter:, wallet:, discord:, phone:, spawn:
+ * Falls back to username prefixes: puter:, discord:, phone:, spawn:, google:, itch:
  */
 function detectProviders(username: string, identity?: IdentityUser | null): string[] {
   if (identity) return listLinkedProviders(identity);
   const providers: string[] = [];
   if (username.startsWith("puter:")) providers.push("puter");
-  else if (username.startsWith("wallet:")) providers.push("phantom");
   else if (username.startsWith("discord:")) providers.push("discord");
   else if (username.startsWith("phone:")) providers.push("phone");
   else if (username.startsWith("spawn:")) providers.push("spawn");
+  else if (username.startsWith("google:")) providers.push("google");
+  else if (username.startsWith("itch:")) providers.push("itch");
+  else if (username.startsWith("wallet:")) providers.push("phantom");
   else providers.push("grudge");
   return providers;
 }
@@ -374,7 +376,7 @@ async function buildAuthResponse(
 
 // ── Ensure account row exists for a user ─────────────────────
 // Delegates to the canonical storage.getOrCreateAccountForUser so Grudge ID
-// generation, Crossmint wallet creation, and account defaults are consistent
+// generation and account defaults are consistent
 // across auth routes AND the rest of the app (characters, inventory, etc.).
 
 async function ensureAccount(userId: string) {
@@ -401,6 +403,7 @@ function isAutoUsername(username: string): boolean {
     u.startsWith("spawn:") ||
     u.startsWith("telegram:") ||
     u.startsWith("google:") ||
+    u.startsWith("itch:") ||
     u.startsWith("github:") ||
     /^puter_[a-f0-9]+$/i.test(u) ||
     /^guest_[a-f0-9]+$/i.test(u)
@@ -459,10 +462,12 @@ function setSessionCookie(res: Response, token: string) {
       ? "; Secure"
       : "";
   // Host-only on Railway; id-gateway rewrites Domain=.grudge-studio.com for studio-wide SSO.
-  res.setHeader(
-    "Set-Cookie",
+  // Other cookies on the same answer stay, such as the one that ends an itch.io sign-in.
+  const others = [res.getHeader("Set-Cookie") ?? []].flat().map(String).filter((c) => !c.startsWith("grudge_auth_token="));
+  res.setHeader("Set-Cookie", [
+    ...others,
     `grudge_auth_token=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`,
-  );
+  ]);
 }
 
 function readSessionToken(req: Request): string | null {
@@ -1193,21 +1198,7 @@ export function registerAuthRoutes(app: Express) {
       }
       if (!user) return res.status(500).json({ success: false, error: "Could not open the Grudge account" });
       const account = await ensureAccount(user.id);
-      if (account?.walletAddress) {
-        await db.insert(telegramLinks).values({
-          telegramUserId: tgId,
-          accountId: account.id,
-          walletAddress: account.walletAddress,
-          telegramUsername: proof.username,
-        }).onConflictDoUpdate({
-          target: telegramLinks.telegramUserId,
-          set: {
-            accountId: account.id,
-            walletAddress: account.walletAddress,
-            telegramUsername: proof.username,
-          },
-        });
-      }
+      if (account) await stampTelegramLink(account.id, account.walletAddress, { id: tgId, username: proof.username });
       const response = await buildAuthResponse(user, account, { session: freshSession(), name: display });
       setSessionCookie(res, response.token);
       res.json({ ...response, ...(await buildSsoUserPayload(user, account, { isNew: false, puterUsername: display, session: freshSession() })) });
@@ -1784,58 +1775,12 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  /**
-   * POST /api/auth/wallet
-   * Solana wallet login — SIWS required (unsigned address login is closed).
-   */
-  app.post("/api/auth/wallet", authRateLimit, async (req: Request, res: Response) => {
-    const walletAddress = req.body.wallet_address || req.body.walletAddress;
-    const message = req.body.message || req.body.signedMessage;
-    const signature = req.body.signature;
-    if (!walletAddress) {
-      return res.status(400).json({ success: false, error: "wallet_address required" });
-    }
-    if (!message || !signature) {
-      return res.status(400).json({
-        success: false,
-        error:
-          "Sign a SIWS message to prove wallet ownership. POST /api/auth/phantom/nonce then /api/auth/phantom/verify.",
-      });
-    }
-    return res.status(400).json({
+  /** An address alone proves nothing, so this old route only says where to sign. */
+  app.post("/api/auth/wallet", authRateLimit, (_req: Request, res: Response) => {
+    res.status(400).json({
       success: false,
-      error: "Use /api/auth/phantom/verify after /api/auth/phantom/nonce.",
-      hint: "https://id.grudge-studio.com/account",
-    });
-  });
-
-  /**
-   * POST /api/auth/wallet
-   * Solana wallet login — SIWS required (unsigned address login is closed).
-   */
-  app.post("/api/auth/wallet", authRateLimit, async (req: Request, res: Response) => {
-    const walletAddress = req.body.wallet_address || req.body.walletAddress;
-    const message = req.body.message || req.body.signedMessage;
-    const signature = req.body.signature;
-    if (!walletAddress) {
-      return res.status(400).json({ success: false, error: "wallet_address required" });
-    }
-    if (!message || !signature) {
-      return res.status(400).json({
-        success: false,
-        error:
-          "Sign a SIWS message to prove wallet ownership. POST /api/auth/phantom/nonce then /api/auth/phantom/verify.",
-      });
-    }
-    req.body.address = walletAddress;
-    req.body.message = message;
-    req.body.signature = signature;
-    // Delegate to SIWS verify (same handler stack via internal re-call is messy —
-    // clients should hit /phantom/verify. Keep a clear error if they didn't.)
-    return res.status(400).json({
-      success: false,
-      error: "Use /api/auth/phantom/verify after /api/auth/phantom/nonce.",
-      hint: "https://id.grudge-studio.com/account",
+      error: "Sign a message to prove the wallet is yours: /api/auth/phantom/nonce, then /api/auth/phantom/verify.",
+      login: "https://id.grudge-studio.com/login",
     });
   });
 
@@ -1881,7 +1826,7 @@ export function registerAuthRoutes(app: Express) {
   /**
    * POST /api/auth/register
    * Create new account with username + password.
-   * Generates unique referral code and creates Crossmint wallet on register.
+   * Generates unique referral code on register.
    */
   app.post("/api/auth/register", authRateLimit, async (req: Request, res: Response) => {
     try {
@@ -2787,8 +2732,36 @@ export function registerAuthRoutes(app: Express) {
     endSession: clearSessionCookie,
   });
 
+  registerItchLogin(app, {
+    secret: JWT_SECRET,
+    limit: authRateLimit,
+    returnUrl: resolveReturnUrl,
+    session: (req) => {
+      const userId = trySessionUserId(req);
+      return userId ? { userId, confirmed: isConfirmedSession(readSession(req)) } : null;
+    },
+    finish: async (res, userId, returnUrl, name) => {
+      const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!user) throw new ProofError("That account is gone.");
+      const account = await ensureAccount(user.id);
+      if (account && !account.displayName) await storage.updateAccount(account.id, { displayName: name });
+      const grudgeId = user.grudgeId || account?.grudgeId || "";
+      const shown = account?.displayName || name;
+      const session = freshSession();
+      const token = await signToken({ userId: user.id, grudgeId, username: shown, session });
+      setSessionCookie(res, token);
+      let launch = "";
+      try {
+        launch = mintLaunchToken(user.id, grudgeId, new URL(returnUrl).origin, session);
+      } catch {
+        /* the long session is enough */
+      }
+      res.redirect(302, appendSsoParams(returnUrl, token, grudgeId, shown, launch));
+    },
+  });
+
   console.log(
-    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,wallet,phantom/nonce,phantom/verify,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify}`,
-    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,wallet,phantom/nonce,phantom/verify,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify,referral/claim,referral/me}`,
+    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,phantom/nonce,phantom/verify,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify}`,
+    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,phantom/nonce,phantom/verify,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify,referral/claim,referral/me}`,
   );
 }

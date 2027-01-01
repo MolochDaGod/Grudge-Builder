@@ -8,7 +8,7 @@
  * Do not wire product CTAs to this component.
  *
  * Auth methods (if modal is forced open):
- *   wallet · Puter · Discord · credentials · guest
+ *   Puter · Discord · credentials · guest
  */
 import { useState } from "react";
 import {
@@ -25,9 +25,6 @@ import {
   loginWithCredentials,
   registerAccount,
   loginWithPuterSDK,
-  connectBrowserWallet,
-  connectPhantomEmbedded,
-  getAvailableWallets,
   startDiscordLogin,
 } from "@/lib/grudgeBackend";
 import { useAuth } from "@/contexts/AuthContext";
@@ -43,9 +40,6 @@ export function LoginModal() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState<string | null>(null);
-
-  // Phantom is always available (embedded SDK), Solflare needs extension
-  const hasSolflare = typeof window !== "undefined" && !!(window as any).solflare?.isSolflare;
 
   const reset = () => {
     setView("main");
@@ -70,28 +64,6 @@ export function LoginModal() {
   };
 
   // ── Auth handlers ─────────────────────────────────────────────────
-
-  const handlePhantom = async () => {
-    setError("");
-    setLoading("phantom");
-    try {
-      await connectPhantomEmbedded();
-      await onSuccess();
-    } catch (e) {
-      handleError(e);
-    }
-  };
-
-  const handleSolflare = async () => {
-    setError("");
-    setLoading("solflare");
-    try {
-      await connectBrowserWallet("solflare");
-      await onSuccess();
-    } catch (e) {
-      handleError(e);
-    }
-  };
 
   const handlePuter = async () => {
     setError("");
@@ -219,36 +191,6 @@ export function LoginModal() {
                 label="Grudge Login"
                 className="bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30"
               />
-
-              {/* Phantom Wallet (embedded SDK — always available) */}
-              <AuthButton
-                onClick={handlePhantom}
-                loading={loading === "phantom"}
-                disabled={isLoading}
-                icon={
-                  <svg viewBox="0 0 128 128" className="w-5 h-5">
-                    <rect rx="26" fill="#AB9FF2" width="128" height="128" />
-                    <path
-                      d="M110.584 64.914H99.142c0-24.966-20.233-45.202-45.196-45.202-24.496 0-44.44 19.532-45.17 43.848-.78 25.997 21.1 48.04 47.1 48.04h2.474c22.585 0 42.122-15.48 47.522-37.374a8.03 8.03 0 004.712-7.312zM38.408 68.496a5.755 5.755 0 01-5.754 5.755 5.755 5.755 0 110-11.51 5.755 5.755 0 015.754 5.755zm22.694 0a5.755 5.755 0 01-5.754 5.755 5.755 5.755 0 110-11.51 5.755 5.755 0 015.754 5.755z"
-                      fill="#FFFDF8"
-                    />
-                  </svg>
-                }
-                label="Continue with Phantom"
-                className="bg-[#AB9FF2]/10 hover:bg-[#AB9FF2]/20 border-[#AB9FF2]/30"
-              />
-
-              {/* Solflare (extension only) */}
-              {hasSolflare && (
-                <AuthButton
-                  onClick={handleSolflare}
-                  loading={loading === "solflare"}
-                  disabled={isLoading}
-                  icon={<span className="text-orange-400 text-lg">☀</span>}
-                  label="Continue with Solflare"
-                  className="bg-orange-500/10 hover:bg-orange-500/20 border-orange-500/30"
-                />
-              )}
 
               {/* Discord */}
               <AuthButton

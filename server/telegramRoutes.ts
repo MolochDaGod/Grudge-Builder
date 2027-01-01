@@ -190,7 +190,8 @@ export function registerTelegramRoutes(app: Express): void {
       return res.status(404).json({ success: false, error: "Linked account not found" });
     }
 
-    const wallet = link.walletAddress || account.walletAddress;
+    // Players without a wallet are kept here as tg_<id>, which is not an address.
+    const wallet = (link.walletAddress?.startsWith("tg_") ? null : link.walletAddress) || account.walletAddress;
     if (!wallet) {
       return res.status(400).json({ success: false, error: "No Solana wallet on linked account" });
     }

@@ -551,19 +551,6 @@ export async function loginWithPuter(puterToken: string, puterUsername?: string)
   return handleAuthResponse(res, "puter", { puterUsername });
 }
 
-/** Solana wallet connect — auto-creates account if new */
-export async function loginWithWallet(
-  walletAddress: string,
-  web3authToken?: string,
-): Promise<AuthResponse> {
-  const res = await fetch(`${API_BASE}/auth/wallet`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ wallet_address: walletAddress, web3auth_token: web3authToken }),
-  });
-  return handleAuthResponse(res, "wallet", { walletAddress });
-}
-
 /** Guest login — device-based by default, upgrades to Puter if already signed in.
  *  Never opens a popup — that's `loginWithPuterSDK()`. */
 export async function loginAsGuest(): Promise<AuthResponse> {
@@ -647,7 +634,7 @@ export async function verifyPhoneCode(
   return handleAuthResponse(res, "phone");
 }
 
-// ── Phantom Embedded SDK (lazy — never load on page boot) ─────────────
+// ── Phantom Embedded SDK (wallet page only, loaded on click) ─────────────
 
 /** Phantom Portal app ID — override with VITE_PHANTOM_APP_ID on Vercel */
 function phantomAppId(): string {
@@ -680,69 +667,6 @@ async function getPhantomSDK(): Promise<{
     });
   }
   return _phantomSdk;
-}
-
-/**
- * Connect via Phantom Embedded SDK → authenticate with Grudge backend.
- * Works without the browser extension — SDK loads only after user clicks Connect.
- */
-export async function connectPhantomEmbedded(): Promise<AuthResponse> {
-  const sdk = await getPhantomSDK();
-  const { addresses } = await sdk.connect();
-  const solAddress = addresses?.find((a: { type?: string } | string) =>
-    typeof a === "string" ? false : a.type === "solana",
-  );
-  if (!solAddress) {
-    throw new Error("No Solana address returned from Phantom. Please try again.");
-  }
-  const address =
-    typeof solAddress === "string"
-      ? solAddress
-      : (solAddress as { address?: string; publicKey?: string }).address ||
-        (solAddress as { publicKey?: string }).publicKey;
-  if (!address) {
-    throw new Error("Could not read Solana address from Phantom response.");
-  }
-  return loginWithWallet(address);
-}
-
-// ── Direct browser wallet connect (Solflare extension) ───────────────
-
-interface SolanaProvider {
-  isPhantom?: boolean;
-  isSolflare?: boolean;
-  connect: () => Promise<{ publicKey: { toBase58(): string } }>;
-  publicKey?: { toBase58(): string } | null;
-}
-
-/** Detect available Solana browser wallets (extension-based) */
-export function getAvailableWallets(): string[] {
-  const wallets: string[] = [];
-  if (typeof window === "undefined") return wallets;
-  // Phantom is always available via embedded SDK — no extension needed
-  wallets.push('phantom');
-  if ((window as any).solflare?.isSolflare) wallets.push('solflare');
-  return wallets;
-}
-
-/** Connect to a browser wallet and authenticate */
-export async function connectBrowserWallet(
-  walletName: "phantom" | "solflare" = "phantom",
-): Promise<AuthResponse> {
-  // Phantom uses embedded SDK (no extension required)
-  if (walletName === 'phantom') {
-    return connectPhantomEmbedded();
-  }
-
-  // Solflare still uses browser extension
-  const provider: SolanaProvider | null = (window as any).solflare;
-  if (!provider) {
-    throw new Error('Solflare wallet not installed. Get it at solflare.com');
-  }
-
-  const resp = await provider.connect();
-  const address = resp.publicKey.toBase58();
-  return loginWithWallet(address);
 }
 
 // ── Third-party wallet link (Phantom / Solflare) ─────────────────────

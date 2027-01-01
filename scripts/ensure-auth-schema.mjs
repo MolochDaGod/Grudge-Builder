@@ -84,6 +84,8 @@ for (const [col, ddl] of [
   ["email_verified_at", "TIMESTAMPTZ"],
   ["puter_email_verified", "BOOLEAN DEFAULT false"],
   ["google_id", "TEXT"],
+  ["itch_id", "TEXT"],
+  ["itch_username", "TEXT"],
   ["has_password", "BOOLEAN"],
 ]) {
   await addColumn("users", col, ddl);
@@ -103,6 +105,9 @@ await client
   .catch(() => {});
 await client
   .query(`CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_uidx ON users (google_id) WHERE google_id IS NOT NULL`)
+  .catch(() => {});
+await client
+  .query(`CREATE UNIQUE INDEX IF NOT EXISTS users_itch_id_uidx ON users (itch_id) WHERE itch_id IS NOT NULL`)
   .catch(() => {});
 // Backfill discord_id from username prefix discord:<id> (legacy scoped profiles)
 try {

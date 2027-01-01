@@ -8,6 +8,7 @@
 <meta name="description" content="Sign in with your Grudge Studio account — one identity for every game and tool." />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l11 5v8c0 7-4.7 12.4-11 15C9.7 27.4 5 22 5 15V7z' fill='%231a1405' stroke='%23d4af37' stroke-width='1.6'/%3E%3C/svg%3E" />
 <meta name="grudge-api" content="" />
+<meta http-equiv="Content-Security-Policy-Report-Only" content="connect-src 'self' https://grudge-api-production-0d46.up.railway.app https://api.twilio.com https://discord.com wss://grudge-api-production-0d46.up.railway.app" />
 <script src="https://js.puter.com/v2/"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -512,10 +513,11 @@ body {
     <div class="ways" id="ways">
       <button class="way" id="btn-passkey" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4"/><path d="M2 20c0-3.3 2.7-6 6-6 1.2 0 2.3.3 3.2.9M17.5 12a3 3 0 1 0-2 0v7l1.5 1.5L18.5 19l-1-1 1-1-1-1z"/></svg><span>Use a passkey<small>Fingerprint, face or PIN</small></span></button>
       <div class="way-google" id="google-slot" hidden></div>
-      <button class="way" id="btn-puter" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.48 14.97.5 12 .5A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 4.75 12 4.75z"/></svg><span><b id="puter-lead">Google, Apple or Microsoft</b><small id="puter-sub">Opens Puter, which checks who you are</small></span></button>
+      <button class="way" id="btn-puter" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.48 14.97.5 12 .5A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 4.75 12 4.75z"/></svg><span><b id="puter-lead">Google or Puter</b><small id="puter-sub">Apple and Microsoft work here too</small></span></button>
       <button class="way" id="btn-discord" type="button"><svg viewBox="0 0 24 24" fill="#5865F2" aria-hidden="true"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.9a13.6 13.6 0 0 0-.62 1.27 18.3 18.3 0 0 0-5.55 0A13 13 0 0 0 8.6 2.9a19.7 19.7 0 0 0-4.93 1.47C.55 9.04-.3 13.58.13 18.06a19.9 19.9 0 0 0 6.04 3.06c.49-.66.92-1.36 1.29-2.1-.71-.27-1.39-.6-2.03-.99.17-.12.34-.25.5-.38a14.2 14.2 0 0 0 12.14 0c.16.14.33.26.5.38-.64.39-1.32.72-2.03.99.37.74.8 1.44 1.29 2.1a19.8 19.8 0 0 0 6.04-3.06c.5-5.18-.85-9.68-3.55-13.69zM8.02 15.33c-1.18 0-2.15-1.08-2.15-2.4 0-1.32.95-2.4 2.15-2.4s2.17 1.09 2.15 2.4c0 1.32-.95 2.4-2.15 2.4zm7.96 0c-1.18 0-2.15-1.08-2.15-2.4 0-1.32.95-2.4 2.15-2.4s2.17 1.09 2.15 2.4c0 1.32-.94 2.4-2.15 2.4z"/></svg><span>Discord</span></button>
       <button class="way" id="btn-spawn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h6"/></svg><span>Spawn ID<small>Send us a code in Spawn chat</small></span></button>
-      <button class="way" id="btn-email" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Username and password</span></button>
+      <button class="way" id="btn-itch" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#fa5c5c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg><span>itch.io</span></button>
+      <button class="way" id="btn-email" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Grudge ID<small>Username and password</small></span></button>
     </div>
     <button class="btn-more" id="btn-more-toggle" type="button" aria-expanded="false" aria-controls="more-panel">
       More ways
@@ -524,7 +526,7 @@ body {
     <div class="ways" id="more-panel" hidden>
       <button class="way" id="btn-telegram" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#54a9eb" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.9 8.9-8c.4-.4-.1-.5-.6-.2l-11 6.9-4.7-1.5c-1-.3-1-1 .2-1.5L20.5 3.1c.9-.3 1.6.2 1.4 1.2z"/></svg><span>Telegram</span></button>
       <button class="way" id="btn-phone" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg><span>Phone number<small>We text you a code</small></span></button>
-      <button class="way" id="btn-phantom" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3"/><path d="M16 13.5h.01"/></svg><span>Solana wallet</span></button>
+      <button class="way" id="btn-phantom" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3"/><path d="M16 13.5h.01"/></svg><span>Solana wallet<small>Optional. Phantom, Solflare or Backpack</small></span></button>
     </div>
   </section>
 
@@ -580,7 +582,7 @@ body {
     <div class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div class="view-title" id="done-title">Signed in</div>
     <div class="view-sub" id="done-sub" style="display:none"></div>
-    <div class="identity"><div class="name" id="done-name">—</div><div class="gid" id="done-gid">—</div></div>
+    <div class="identity"><div class="name" id="done-name" style="overflow-wrap:anywhere">—</div><div class="gid" id="done-gid">—</div></div>
     <button class="btn btn-primary" id="done-continue" type="button"><span class="lead" id="done-continue-label">Continue</span></button>
     <button class="btn btn-secondary" id="done-add-passkey" type="button" hidden>Sign in faster next time with a passkey</button>
     <div style="text-align:center;margin-top:14px">
@@ -606,15 +608,11 @@ body {
     <div class="stat-row stack"><span>Email</span><span id="acct-email">—</span></div>
     <div class="stat-row"><span>Grudge ID</span><span id="acct-gid-wrap"><span id="acct-gid" class="mono">—</span><button type="button" class="btn-copy" id="acct-copy">Copy</button></span></div>
     <div class="stat-hint" style="margin:-2px 0 10px">Account number. Starts with GRUDGE_. Not a username.</div>
-    <div class="stat-row stack"><span>Your Solana</span><span id="acct-solana" class="mono">Not linked</span><div class="stat-hint">Phantom / Solflare you prove by signing. Used to withdraw.</div></div>
-    <div class="stat-row stack" id="acct-custodial-row" style="display:none"><span>Studio play wallet</span><span id="acct-custodial" class="mono">—</span><div class="stat-hint">Crossmint custodial on this Grudge ID. Not the trade vault.</div></div>
-    <div class="stat-row" id="acct-gbux-row" style="display:none"><span>GBux balance</span><span id="acct-gbux">0</span></div>
     <div class="stat-row"><span>Account type</span><span id="acct-role">Player</span></div>
     <div class="conn-list">
       <h3>Ways to sign in</h3>
       <div id="acct-connections"></div>
     </div>
-    <button class="btn btn-primary" id="acct-add-wallet" type="button"><span class="lead">Add Solana wallet</span></button>
     <button class="btn btn-ghost" id="acct-signout" type="button">Sign out</button>
     <button class="btn-link back-link" id="acct-back" type="button">← Sign in page</button>
   </section>
@@ -640,7 +638,7 @@ body {
     <div class="view-sub" id="wallet-modal-sub">Prove you own the wallet by signing a message. Grudge never asks for your seed phrase or private key.</div>
     <div class="wallet-list" id="wallet-list"></div>
     <div class="wallet-addr" id="wallet-picked" hidden></div>
-    <div class="hint" id="wallet-modal-hint">Phantom, Solflare, and Backpack work here. Use Wallet Standard if the extension supports it.</div>
+    <div class="hint" id="wallet-modal-hint">Phantom, Solflare and Backpack work here.</div>
     <button class="btn btn-link back-link" id="wallet-modal-close" type="button">Cancel</button>
   </div>
 </div>
@@ -1138,7 +1136,7 @@ function hasAccountUsername(user){
   const n = String(user.displayName || user.username || "").trim();
   if (!n || n.length < 2) return false;
   // Provider-prefixed / auto usernames still need a real claim
-  if (/^(puter:|Puter_|guest_|Guest_|wallet:|discord:|phone:|google:|github:|telegram:)/i.test(n)) return false;
+  if (/^(puter:|Puter_|guest_|Guest_|wallet:|discord:|phone:|google:|github:|telegram:|spawn:|itch:)/i.test(n)) return false;
   if (/^puter_[a-f0-9]+$/i.test(n) || /^guest_[a-f0-9]+$/i.test(n)) return false;
   return true;
 }
@@ -1209,6 +1207,8 @@ function refreshPuterButton(){
   }).catch(() => {});
 }
 
+/** itch.io always comes back to id.grudge-studio.com, so it has to start there too, whichever of our sites shows this page. */
+function oauthBase(provider){ return provider === "itch" && !isLocalHost(location.hostname) ? "https://id.grudge-studio.com" : CONFIG.apiBase; }
 function startOAuth(provider){
   // Fleet return: prefer app redirect_uri, then popup self handoff, then current origin
   let redirect;
@@ -1225,7 +1225,7 @@ function startOAuth(provider){
     "&redirect=" + encodeURIComponent(redirect) +
     "&redirect_uri=" + encodeURIComponent(redirect) +
     "&return_to=" + encodeURIComponent(redirect);
-  location.href = CONFIG.apiBase + "/api/auth/" + provider + "/start?" + q;
+  location.href = oauthBase(provider) + "/api/auth/" + provider + "/start?" + q;
 }
 /** Puter's window offers Google, Apple, Microsoft and Puter's own accounts. The server asks Puter who the token belongs to. */
 async function runPuterGrudgeLogin(btn){
@@ -1267,9 +1267,12 @@ const providersReady = api("/api/auth/providers").catch(() => ({})).then((p) => 
   $("btn-passkey").hidden = !(p.passkey && canPasskey());
   $("btn-discord").hidden = !p.discord;
   $("btn-spawn").hidden = !p.spawn;
+  $("btn-itch").hidden = !p.itch;
   $("btn-phone").hidden = !p.phone;
+  $("btn-phantom").hidden = !p.wallet;
   if (p.google) {
-    $("puter-lead").textContent = "Apple, Microsoft or Puter";
+    $("puter-lead").textContent = "Puter";
+    $("btn-puter").querySelector("svg").outerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/></svg>';
     drawGoogle($("google-slot")).then(() => { $("google-slot").hidden = false; }).catch(() => {});
   }
   markLastWay();
@@ -1277,6 +1280,7 @@ const providersReady = api("/api/auth/providers").catch(() => ({})).then((p) => 
 
 $("btn-puter").addEventListener("click", () => { remember("btn-puter"); runPuterGrudgeLogin($("btn-puter")); });
 $("btn-discord").addEventListener("click", () => { remember("btn-discord"); startOAuth("discord"); });
+$("btn-itch").addEventListener("click", () => { remember("btn-itch"); startOAuth("itch"); });
 
 /* Google's own button, once GOOGLE_CLIENT_ID is set on the server. */
 async function drawGoogle(slot){
@@ -1478,7 +1482,7 @@ function openWalletModal(mode){
     list.innerHTML = wallets.map((w, i) =>
       '<button class="wallet-opt" type="button" data-i="' + i + '">' +
         (w.icon ? '<img alt="" src="' + String(w.icon).replace(/"/g, "") + '"/>' : '<span class="wicon" aria-hidden="true">◎</span>') +
-        '<span>' + (w.name || "Wallet") + '</span></button>'
+        '<span>' + String(w.name || "Wallet").replace(/[<>&"]/g, "") + '</span></button>'
     ).join("");
     list.querySelectorAll(".wallet-opt").forEach((btn) => {
       btn.addEventListener("click", () => runWalletFlow(wallets[Number(btn.getAttribute("data-i"))], btn));
@@ -1798,13 +1802,14 @@ function renderConnectionList(conn){
     await api("/api/auth/telegram-link", { method: "POST", body: JSON.stringify({ id_token }) }); await done("Telegram connected.");
   });
   way("Phone number", conn.phone, "", null);
+  way("itch.io", conn.itch, conn.itchName, providers.itch && (() => { location.href = oauthBase("itch") + "/api/auth/itch/start?link=1"; }));
   way("Solana wallet", conn.solana, conn.solanaAddress ? shortAddr(conn.solanaAddress) : "", () => openWalletModal("link"));
 }
 
 function isClaimedHandle(raw){
   const n = String(raw || "").trim();
   if (!n) return false;
-  if (/^(puter:|Puter_|guest_|Guest_|wallet:|discord:|phone:|google:|github:|telegram:)/i.test(n)) return false;
+  if (/^(puter:|Puter_|guest_|Guest_|wallet:|discord:|phone:|google:|github:|telegram:|spawn:|itch:)/i.test(n)) return false;
   return /^[a-zA-Z0-9_\-]{3,30}$/.test(n);
 }
 
@@ -1825,17 +1830,10 @@ async function renderAccount(me){
   if (hint) hint.textContent = handle
     ? "Public sign-in handle. Not email. Not Grudge ID."
     : "Not set yet. Pick a public username (3–30 letters, numbers, _ or -). This is how you sign in.";
-  if (me.gbuxBalance != null) {
-    $("acct-gbux-row").style.display = "flex";
-    $("acct-gbux").textContent = String(me.gbuxBalance);
-  }
-  let solana = me.linkedSolana || (Array.isArray(me.linkedWallets) && me.linkedWallets[0]) || (me.walletType === "external" ? me.walletAddress : "") || me.solanaAddress || "";
-  const custodial = me.custodialWallet || (me.walletType === "crossmint" ? me.walletAddress : "");
   try {
     await providersReady;
     const conn = await api("/api/me/connections");
     renderConnectionList(conn);
-    if (conn.solanaAddress) solana = conn.solanaAddress;
     if (conn.email) $("acct-email").textContent = conn.email;
   } catch {
     renderConnectionList({
@@ -1845,26 +1843,8 @@ async function renderAccount(me){
       github: me.githubId,
       puter: me.puterId,
       phone: me.phone,
-      solana: solana,
     });
   }
-  try {
-    const lw = await api("/api/wallet/linked");
-    const addrs = (lw.linkedWallets || []).map((w) => w.walletAddress || w.address).filter(Boolean);
-    if (addrs[0]) solana = addrs[0];
-  } catch {}
-  $("acct-solana").textContent = solana ? solana : "Not linked";
-  const crow = $("acct-custodial-row");
-  if (crow) {
-    if (custodial && custodial !== solana) {
-      crow.style.display = "flex";
-      $("acct-custodial").textContent = custodial;
-    } else {
-      crow.style.display = "none";
-    }
-  }
-  const addBtn = $("acct-add-wallet");
-  if (addBtn) { addBtn.hidden = !solana; addBtn.querySelector(".lead").textContent = "Add another Solana wallet"; }
   show("account");
 }
 
@@ -1885,7 +1865,6 @@ $("acct-signout").addEventListener("click", async () => {
   else location.href = "/api/auth/page";
 });
 $("acct-back").addEventListener("click", () => { location.href = "/login"; });
-if ($("acct-add-wallet")) $("acct-add-wallet").addEventListener("click", () => openWalletModal("link"));
 if ($("done-account")) $("done-account").addEventListener("click", () => { location.href = "/account"; });
 if ($("acct-claim-save")) $("acct-claim-save").addEventListener("click", async () => {
   const btn = $("acct-claim-save");
@@ -1902,16 +1881,26 @@ if ($("acct-claim-save")) $("acct-claim-save").addEventListener("click", async (
   } finally { busy(btn, false); }
 });
 
-const DISCORD_RESULT = {
-  connected: ["Discord connected.", "success"],
-  taken: ["That Discord account already opens a different Grudge account.", "error"],
-  signin: ["Sign out and sign in once more, then connect Discord.", "error"],
-  failed: ["Discord didn't finish. Try again.", "error"],
+const LINK_RESULT = {
+  connected: (w) => [w + " connected.", "success"],
+  taken: (w) => ["That " + w + " account already opens a different Grudge account.", "error"],
+  signin: (w) => ["Sign out and sign in once more, then connect " + w + ".", "error"],
+  cancelled: (w) => [w + " sign-in was cancelled.", ""],
+  off: (w) => [w + " sign-in isn't switched on yet. Use another way.", "error"],
+  failed: (w) => [w + " didn't finish. Try again.", "error"],
 };
+/** What Discord or itch.io came back with, shown once and then taken out of the address. */
+function showLinkResult(){
+  for (const [key, name] of [["discord", "Discord"], ["itch", "itch.io"]]) {
+    if (!qs.has(key)) continue;
+    const say = Object.hasOwn(LINK_RESULT, qs.get(key)) && LINK_RESULT[qs.get(key)], clean = new URLSearchParams(location.search);
+    clean.delete(key); history.replaceState(null, "", location.pathname + (clean.toString() ? "?" + clean : ""));
+    if (say) setTimeout(() => toast(...say(name)), 400);
+  }
+}
 async function boot(){
   show("loading");
-  const discord = DISCORD_RESULT[qs.get("discord")];
-  if (isAccountMode && qs.has("discord")) { history.replaceState(null, "", "/account"); if (discord) setTimeout(() => toast(...discord), 400); }
+  showLinkResult();
   try {
     const me = await api("/api/auth/me"); const user = normalizeMe(me);
     if (isAccountMode) return renderAccount(me);

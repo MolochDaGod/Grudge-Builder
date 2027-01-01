@@ -3,10 +3,9 @@
  *
  * Tests the full LoginModal flow for each auth method:
  *   1. Credentials (login + register)
- *   2. Phantom wallet
- *   3. Puter SDK (Google)
- *   4. Discord OAuth redirect
- *   5. Guest login
+ *   2. Puter SDK (Google)
+ *   3. Discord OAuth redirect
+ *   4. Guest login
  *
  * Also tests: error display, modal open/close, view switching.
  */
@@ -22,9 +21,6 @@ import { LoginModal } from "@/components/LoginModal";
 const mockLoginWithCredentials = vi.fn();
 const mockRegisterAccount = vi.fn();
 const mockLoginWithPuterSDK = vi.fn();
-const mockConnectBrowserWallet = vi.fn();
-const mockConnectPhantomEmbedded = vi.fn();
-const mockGetAvailableWallets = vi.fn(() => ['phantom'] as string[]);
 const mockStartDiscordLogin = vi.fn();
 const mockLoginAsGuest = vi.fn();
 
@@ -43,11 +39,6 @@ vi.mock("@/lib/grudgeBackend", () => ({
     mockLoginWithCredentials(...args),
   registerAccount: (...args: unknown[]) => mockRegisterAccount(...args),
   loginWithPuterSDK: (...args: unknown[]) => mockLoginWithPuterSDK(...args),
-  connectBrowserWallet: (...args: unknown[]) =>
-    mockConnectBrowserWallet(...args),
-  connectPhantomEmbedded: (...args: unknown[]) =>
-    mockConnectPhantomEmbedded(...args),
-  getAvailableWallets: () => mockGetAvailableWallets(),
   startDiscordLogin: (...args: unknown[]) => mockStartDiscordLogin(...args),
   loginAsGuest: (...args: unknown[]) => mockLoginAsGuest(...args),
 }));
@@ -103,7 +94,6 @@ describe("LoginModal", () => {
     mockBackend.getCurrentUser.mockReturnValue(null);
     mockBackend.getSession.mockReturnValue(null);
     mockBackend.verifyToken.mockResolvedValue({ valid: false });
-    mockGetAvailableWallets.mockReturnValue(['phantom']);
   });
 
   describe("Modal visibility", () => {
@@ -130,59 +120,19 @@ describe("LoginModal", () => {
         screen.getByText("Sign in to save your progress across devices"),
       ).toBeInTheDocument();
       expect(screen.getByText("Grudge Login")).toBeInTheDocument();
-      expect(screen.getByText("Continue with Phantom")).toBeInTheDocument();
       expect(screen.getByText("Continue with Discord")).toBeInTheDocument();
       expect(screen.getByText("Sign in with Username")).toBeInTheDocument();
       expect(screen.queryByText("Continue as Guest")).not.toBeInTheDocument();
     });
   });
 
-  describe("Phantom Embedded SDK", () => {
-    it("always shows Phantom button (embedded SDK, no extension needed)", async () => {
-      const user = userEvent.setup();
-      renderOpenModal();
-      await act(async () => {});
-      await openModal(user);
+  it("offers no wallet sign-in", async () => {
+    const user = userEvent.setup();
+    renderOpenModal();
+    await act(async () => {});
+    await openModal(user);
 
-      expect(screen.getByText("Continue with Phantom")).toBeInTheDocument();
-    });
-
-    it("calls connectPhantomEmbedded on Phantom click", async () => {
-      mockConnectPhantomEmbedded.mockResolvedValue(fakeAuthResponse);
-      mockBackend.verifyToken.mockResolvedValue({ valid: true });
-      mockBackend.getCurrentUser.mockReturnValue({
-        grudgeId: "GRUDGE_TEST",
-        username: "TestUser",
-      });
-
-      const user = userEvent.setup();
-      renderOpenModal();
-      await act(async () => {});
-      await openModal(user);
-
-      await user.click(screen.getByText("Continue with Phantom"));
-
-      await waitFor(() => {
-        expect(mockConnectPhantomEmbedded).toHaveBeenCalledOnce();
-      });
-    });
-
-    it("shows error when Phantom SDK fails", async () => {
-      mockConnectPhantomEmbedded.mockRejectedValue(
-        new Error("No Solana address returned from Phantom. Please try again."),
-      );
-
-      const user = userEvent.setup();
-      renderOpenModal();
-      await act(async () => {});
-      await openModal(user);
-
-      await user.click(screen.getByText("Continue with Phantom"));
-
-      await waitFor(() => {
-        expect(screen.getByText(/No Solana address/)).toBeInTheDocument();
-      });
-    });
+    expect(screen.queryByText(/wallet|phantom|solflare|solana/i)).not.toBeInTheDocument();
   });
 
   describe("Grudge Login (Puter SDK)", () => {

@@ -61,9 +61,12 @@ function requireSession(req: Request, res: Response, next: NextFunction): void {
 function detectProviders(username: string): string[] {
   const providers: string[] = [];
   if (username.startsWith("puter:")) providers.push("puter");
-  else if (username.startsWith("wallet:")) providers.push("solana");
   else if (username.startsWith("discord:")) providers.push("discord");
   else if (username.startsWith("phone:")) providers.push("phone");
+  else if (username.startsWith("google:")) providers.push("google");
+  else if (username.startsWith("spawn:")) providers.push("spawn");
+  else if (username.startsWith("itch:")) providers.push("itch");
+  else if (username.startsWith("wallet:")) providers.push("solana");
   else providers.push("email");
   return providers;
 }
@@ -223,24 +226,31 @@ export function registerMeRoutes(app: Express): void {
       }
 
       const linked = new Set(detectProviders(user.username));
+      const ways = await readConnections(user.id);
+      for (const way of ["google", "discord", "puter", "phone", "itch"] as const) if (ways[way]) linked.add(way);
+      if ((await readSpawnLink(user.id))?.spawnUserId) linked.add("spawn");
       if (user.email) linked.add("email");
 
       const labels: Record<string, string> = {
         puter: "Puter",
-        solana: "Solana Wallet",
+        spawn: "Spawn ID",
+        itch: "itch.io",
+        solana: "Solana wallet",
         discord: "Discord",
         phone: "Phone",
         email: "Email / password",
         google: "Google",
       };
 
-      const all: Array<"discord" | "google" | "phone" | "solana" | "puter" | "email"> = [
+      const all: Array<"discord" | "google" | "phone" | "spawn" | "itch" | "puter" | "email" | "solana"> = [
         "discord",
         "google",
         "phone",
-        "solana",
+        "spawn",
+        "itch",
         "puter",
         "email",
+        "solana",
       ];
 
       res.json(
@@ -271,14 +281,14 @@ export function registerMeRoutes(app: Express): void {
         return;
       }
       const account = await storage.getOrCreateAccountForUser(userId);
-      const linked = await listLinkedWallets(account.id);
+      // Only wallets the player proved by signing. The play wallet an NFT makes is not a way to sign in.
+      const wallets = await listLinkedWallets(account.id);
       const solanaAddress =
-        linked.find((w) => w.isPrimary)?.walletAddress ||
-        linked[0]?.walletAddress ||
-        account.walletAddress ||
+        wallets.find((w) => w.isPrimary)?.walletAddress ||
+        wallets[0]?.walletAddress ||
         (user.username.startsWith("wallet:") ? user.username.slice("wallet:".length) : null);
       const spawnLink = await readSpawnLink(userId);
-      const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|spawn:|guest_)/i.test(
+      const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|spawn:|telegram:|itch:|guest_)/i.test(
         user.username,
       );
       res.json({
