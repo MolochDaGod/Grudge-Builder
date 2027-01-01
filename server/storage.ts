@@ -928,6 +928,9 @@ export class DatabaseStorage implements IStorage {
   async getAccountByGrudgeId(grudgeId: string): Promise<Account | undefined> {
     if (!grudgeId) return undefined;
     try {
+      // The ID a player sees is the one on their login. Older accounts carry a second one, which still finds them.
+      const [login] = await db.select({ account: accounts }).from(accounts).innerJoin(users, eq(accounts.userId, users.id)).where(eq(users.grudgeId, grudgeId)).limit(1);
+      if (login) return login.account;
       const [account] = await db.select().from(accounts).where(eq(accounts.grudgeId, grudgeId));
       return account || undefined;
     } catch {

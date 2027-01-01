@@ -66,11 +66,12 @@ async function friendProfile(accountId: string) {
   const [row] = await db
     .select({
       accountId: accounts.id,
-      grudgeId: accounts.grudgeId,
+      grudgeId: sql<string | null>`COALESCE(${users.grudgeId}, ${accounts.grudgeId})`, // the one that finds them in search
       displayName: accounts.displayName,
       avatarUrl: accounts.avatarUrl,
     })
     .from(accounts)
+    .leftJoin(users, eq(accounts.userId, users.id))
     .where(eq(accounts.id, accountId))
     .limit(1);
   return row || null;

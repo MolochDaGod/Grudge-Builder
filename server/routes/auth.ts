@@ -20,8 +20,6 @@
  *   GET  /api/auth/discord/callback  — Discord OAuth callback
  *   GET/POST /api/auth/telegram/callback — Telegram Login Widget (@grudagamebot)
  *   GET  /api/auth/google/start      — Google OAuth (delegates to Puter SDK)
- *   POST /api/auth/phone/send        — Send SMS verification code
- *   POST /api/auth/phone/verify      — Verify SMS code and login
  */
 
 import type { Express, NextFunction, Request, Response } from "express";
@@ -186,9 +184,7 @@ function resolveSafeReturn(value: string | undefined, req: Request, fallback = "
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const RATE_MAX_AUTH = 20; // max auth attempts per window
-const RATE_MAX_PHONE = 5; // max SMS sends per window
 const RATE_MAX_TARGET = 30; // wrong passwords against one account per window
-const CODE_MAX_TRIES = 6; // wrong tries before a phone code stops working
 
 function rateLimit(key: string, max: number): boolean {
   const now = Date.now();
@@ -2463,127 +2459,6 @@ export function registerAuthRoutes(app: Express) {
     });
   });
 
-  // ── POST /api/auth/phone/send — Send SMS verification code ────────
-  // Requires TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER
-
-  app.post("/api/auth/phone/send", async (req: Request, res: Response) => {
-    const ip = getClientIp(req);
-    if (!rateLimit(`phone:${ip}`, RATE_MAX_PHONE)) {
-      return res.status(429).json({ success: false, error: "Too many SMS requests. Try again later." });
-    }
-
-    try {
-      const { phone } = req.body;
-      if (!phone || typeof phone !== "string" || phone.length < 10) {
-        return res.status(400).json({ success: false, error: "Valid phone number required" });
-      }
-
-      if (!rateLimit(`phone-to:${phone}`, RATE_MAX_PHONE)) {
-        return res.status(429).json({ success: false, error: "Too many SMS requests. Try again later." });
-      }
-
-      const accountSid = process.env.TWILIO_ACCOUNT_SID;
-      const authToken = process.env.TWILIO_AUTH_TOKEN;
-      const fromNumber = process.env.TWILIO_PHONE_NUMBER;
-
-      if (!accountSid || !authToken || !fromNumber) {
-        return res.status(501).json({ success: false, error: "SMS not configured. Use another sign-in method." });
-      }
-
-      // Generate 6-digit code, store in memory with 10-min TTL
-      const code = crypto.randomInt(100000, 999999).toString();
-      const codeKey = `phone_code:${phone}`;
-      rateLimitMap.delete(`${codeKey}:tries`);
-      rateLimitMap.set(codeKey, { count: parseInt(code), resetAt: Date.now() + 10 * 60 * 1000 });
-
-      // Send via Twilio REST API (no SDK dependency)
-      const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
-      const twilioAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
-
-      const smsRes = await fetch(twilioUrl, {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${twilioAuth}`,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          To: phone,
-          From: fromNumber,
-          Body: `Your Grudge Warlords code is: ${code}. Valid for 10 minutes.`,
-        }),
-      });
-
-      if (!smsRes.ok) {
-        const err = await smsRes.text();
-        console.error("[Auth/Phone] Twilio error:", err);
-        return res.status(502).json({ success: false, error: "Failed to send SMS" });
-      }
-
-      res.json({ success: true, message: "Verification code sent" });
-    } catch (e: any) {
-      console.error("[Auth/Phone/Send]", e);
-      res.status(500).json({ success: false, error: e.message });
-    }
-  });
-
-  // ── POST /api/auth/phone/verify — Verify SMS code → login ─────────
-
-  app.post("/api/auth/phone/verify", authRateLimit, async (req: Request, res: Response) => {
-    try {
-      const { phone, code } = req.body;
-      if (!phone || !code) {
-        return res.status(400).json({ success: false, error: "Phone and code required" });
-      }
-
-      // Check stored code
-      const codeKey = `phone_code:${phone}`;
-      const stored = rateLimitMap.get(codeKey);
-      if (!stored || Date.now() > stored.resetAt) {
-        return res.status(401).json({ success: false, error: "Code expired. Request a new one." });
-      }
-      if (stored.count.toString() !== code.toString()) {
-        // A code allows a few tries, then a new one has to be asked for. Nobody else's sign-in is blocked by this.
-        if (!rateLimit(`${codeKey}:tries`, CODE_MAX_TRIES)) rateLimitMap.delete(codeKey);
-        return res.status(401).json({ success: false, error: "Invalid code" });
-      }
-
-      // Code valid — consume it
-      rateLimitMap.delete(codeKey);
-      rateLimitMap.delete(`${codeKey}:tries`);
-
-      // Find or create user by phone
-      const phoneKey = `phone:${phone}`;
-      let [user] = await db.select().from(users).where(eq(users.username, phoneKey)).limit(1);
-
-      if (!user) {
-        const grudgeId = generateGrudgeId();
-        const dummyPw = await hashPassword(crypto.randomBytes(32).toString("hex"));
-        [user] = await db
-          .insert(users)
-          .values({ username: phoneKey, password: dummyPw, grudgeId })
-          .onConflictDoNothing()
-          .returning();
-
-        if (!user) {
-          [user] = await db.select().from(users).where(eq(users.username, phoneKey)).limit(1);
-        }
-      }
-
-      if (!user) {
-        return res.status(500).json({ success: false, error: "Failed to create phone account" });
-      }
-
-      const account = await ensureAccount(user.id);
-      const shortPhone = `${phone.slice(0, 3)}***${phone.slice(-4)}`;
-      const response = await buildAuthResponse({ ...user, username: shortPhone }, account, { session: freshSession() });
-      setSessionCookie(res, response.token);
-      res.json(response);
-    } catch (e: any) {
-      console.error("[Auth/Phone/Verify]", e);
-      res.status(500).json({ success: false, error: e.message });
-    }
-  });
-
   /**
    * POST /api/auth/referral/claim
    * Claim a referral code for an existing authenticated account.
@@ -2716,6 +2591,8 @@ export function registerAuthRoutes(app: Express) {
 
   registerAuthMethods(app, {
     limit: authRateLimit,
+    allow: rateLimit,
+    ip: getClientIp,
     session: (req) => {
       const userId = trySessionUserId(req);
       return userId ? { userId, claims: readSession(req) } : null;

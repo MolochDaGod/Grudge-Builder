@@ -109,6 +109,9 @@ await client
 await client
   .query(`CREATE UNIQUE INDEX IF NOT EXISTS users_itch_id_uidx ON users (itch_id) WHERE itch_id IS NOT NULL`)
   .catch(() => {});
+await client
+  .query(`CREATE UNIQUE INDEX IF NOT EXISTS users_phone_number_uidx ON users (phone_number) WHERE phone_number IS NOT NULL`)
+  .catch(() => {});
 // Backfill discord_id from username prefix discord:<id> (legacy scoped profiles)
 try {
   const bf = await client.query(`

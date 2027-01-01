@@ -11,6 +11,7 @@
 | Discord | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
 | Spawn ID | `SPAWN_LOGIN_AGENT_TOKEN` |
 | Puter | always on |
+| Phone | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`. Make a Verify service at console.twilio.com. Twilio sends and checks the codes, so no phone number has to be bought |
 | itch.io | `ITCH_CLIENT_ID`, a public value. Make the app at itch.io/user/settings/oauth-apps with the address `https://id.grudge-studio.com/api/auth/itch/callback` |
 
 Telegram and phone stay under "More ways" for people who already use them. A Solana wallet is there too: the player signs a message to prove it is theirs. It is never needed, and an account gets no wallet of its own.

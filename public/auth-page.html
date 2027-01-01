@@ -553,11 +553,12 @@ body {
   </section>
 
   <section class="view" id="view-phone">
-    <div class="view-title">Sign in with phone</div>
-    <div class="view-sub" id="ph-sub">We'll send a one-time verification code.</div>
-    <div class="field" id="ph-num-wrap"><label for="ph-number">Phone number</label><input class="input" id="ph-number" type="tel" placeholder="+1 555 123 4567" /><div class="hint">Include country code (E.164), e.g. +15551234567</div></div>
-    <div class="field" id="ph-code-wrap" style="display:none"><label for="ph-code">Verification code</label><input class="input" id="ph-code" inputmode="numeric" placeholder="123456" maxlength="8" /></div>
+    <div class="view-title" id="ph-title">Sign in with phone</div>
+    <div class="view-sub" id="ph-sub">We'll text you a code.</div>
+    <div class="field" id="ph-num-wrap"><label for="ph-number">Phone number</label><input class="input" id="ph-number" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" /><div class="hint">Start with + and your country code. Your phone company may charge for the text.</div></div>
+    <div class="field" id="ph-code-wrap" style="display:none"><label for="ph-code">Verification code</label><input class="input" id="ph-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="10" /></div>
     <button class="btn btn-primary" id="ph-submit" type="button"><span class="lead">Send code</span></button>
+    <button class="btn-link" id="ph-again" type="button" style="display:none">Send a new code</button>
     <button class="btn-link back-link" id="ph-back" type="button">← Back</button>
   </section>
 
@@ -1578,30 +1579,33 @@ $("em-submit").addEventListener("click", submitEmail);
 $("em-password").addEventListener("keydown", (e) => { if (e.key === "Enter") submitEmail(); });
 $("em-username").addEventListener("keydown", (e) => { if (e.key === "Enter") $("em-password").focus(); });
 
-let phoneStage = "number";
-$("btn-phone").addEventListener("click", () => { remember("btn-phone"); setPhoneStage("number"); show("phone"); });
-$("ph-back").addEventListener("click", () => show("choose"));
+let phoneStage = "number", phoneLink = false;
+function startPhone(link){ phoneLink = link; $("ph-title").textContent = link ? "Connect your phone" : "Sign in with phone"; $("ph-code").value = ""; setPhoneStage("number"); show("phone"); $("ph-number").focus(); }
+$("btn-phone").addEventListener("click", () => { remember("btn-phone"); startPhone(false); });
+$("ph-back").addEventListener("click", () => phoneStage === "code" ? setPhoneStage("number") : show(phoneLink ? "account" : "choose"));
+$("ph-again").addEventListener("click", () => { setPhoneStage("number"); submitPhone(); });
 function setPhoneStage(stage){
   phoneStage = stage; const code = stage === "code";
   $("ph-num-wrap").style.display = code ? "none" : "block";
-  $("ph-code-wrap").style.display = code ? "block" : "none";
-  $("ph-sub").textContent = code ? ("Enter the code sent to " + $("ph-number").value.trim()) : "We'll send a one-time verification code.";
+  $("ph-code-wrap").style.display = code ? "block" : "none"; $("ph-again").style.display = code ? "" : "none";
+  $("ph-sub").textContent = code ? ("Enter the code sent to " + $("ph-number").value.trim()) : "We'll text you a code.";
   $("ph-submit").querySelector(".lead").textContent = code ? "Verify" : "Send code";
 }
 async function submitPhone(){
-  const btn = $("ph-submit"), phone = $("ph-number").value.trim();
+  const btn = $("ph-submit"), phone = $("ph-number").value.replace(/[^\d+]/g, "").replace(/^00/, "+");
   if (phoneStage === "number"){
-    if (!/^\+\d{8,15}$/.test(phone)){ toast("Start with + and your country code, like +15551234567.", "error"); return; }
-    busy(btn, true);
-    try { await api("/api/auth/phone/send", { method:"POST", body: JSON.stringify({ phone }) }); setPhoneStage("code"); toast("Code sent.", "success"); }
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)){ toast("Start with + and your country code, like +1 555 123 4567.", "error"); return; }
+    busy(btn, true); let sent = false;
+    try { await api("/api/auth/phone/send", { method:"POST", body: JSON.stringify({ phone }) }); sent = true; }
     catch (e){ toast(e.message || "Couldn't send the code.", "error"); }
     finally { busy(btn, false); }
+    if (sent){ setPhoneStage("code"); toast("Code sent.", "success"); $("ph-code").focus(); } // after busy, which puts the button's old words back
   } else {
     const code = $("ph-code").value.trim();
-    if (!code){ toast("Enter the verification code.", "error"); return; }
+    if (!code){ toast("Enter the code from the text.", "error"); return; }
     busy(btn, true);
-    try { const user = await api("/api/auth/phone/verify", { method:"POST", body: JSON.stringify({ phone, code }) }); afterAuth(user); }
-    catch (e){ toast(e.message || "Invalid or expired code.", "error"); }
+    try { const user = await api("/api/auth/phone/verify", { method:"POST", body: JSON.stringify({ phone, code, link: phoneLink || undefined }) }); $("ph-code").value = ""; if (phoneLink){ await reloadAccount(); show("account"); toast("Phone connected.", "success"); } else afterAuth(user); }
+    catch (e){ toast(e.message || "That code didn't work. Ask for a new one.", "error"); }
     finally { busy(btn, false); }
   }
 }
@@ -1801,7 +1805,7 @@ function renderConnectionList(conn){
     const id_token = await telegramToken(); if (!id_token) return;
     await api("/api/auth/telegram-link", { method: "POST", body: JSON.stringify({ id_token }) }); await done("Telegram connected.");
   });
-  way("Phone number", conn.phone, "", null);
+  way("Phone number", conn.phone, conn.phoneEnd && "ends in " + conn.phoneEnd, providers.phone && (() => startPhone(true)));
   way("itch.io", conn.itch, conn.itchName, providers.itch && (() => { location.href = oauthBase("itch") + "/api/auth/itch/start?link=1"; }));
   way("Solana wallet", conn.solana, conn.solanaAddress ? shortAddr(conn.solanaAddress) : "", () => openWalletModal("link"));
 }
