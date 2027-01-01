@@ -617,6 +617,38 @@ export async function resolveGoogleIdentity(google: {
   return { user, isNew };
 }
 
+async function findUserByItchId(itchId: string): Promise<IdentityUser | null> {
+  const rows = await q(`SELECT ${IDENTITY_COLUMNS} FROM users WHERE itch_id = $1 OR username = $2 ORDER BY (itch_id = $1) DESC NULLS LAST LIMIT 1`, [
+    itchId,
+    `itch:${itchId}`,
+  ]);
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
+/** itch.io gives no email, so the itch.io id is the only thing that can match an account. */
+export async function stampItchLink(userId: string, itch: { id: string; username: string }): Promise<void> {
+  const taken = new LinkConflict("This itch.io account already opens a different Grudge account.");
+  const owner = await findUserByItchId(itch.id);
+  if (owner && owner.id !== userId) throw taken;
+  await q(`UPDATE users SET itch_id = $2, itch_username = $3, last_login_at = NOW() WHERE id = $1`, [userId, itch.id, itch.username]).catch((e) => {
+    throw e?.code === "23505" ? taken : e; // two people connecting the same itch.io account at once
+  });
+}
+
+/** Known itch.io id, else a new account. */
+export async function resolveItchIdentity(itch: { id: string; username: string }): Promise<{ user: IdentityUser; isNew: boolean }> {
+  let user = await findUserByItchId(itch.id);
+  const isNew = !user;
+  if (!user) {
+    const password = await hashPassword(crypto.randomBytes(32).toString("hex"));
+    await db.insert(users).values({ username: `itch:${itch.id}`, password, grudgeId: generateGrudgeId() }).onConflictDoNothing();
+    user = await findUserByItchId(itch.id);
+    if (!user) throw new Error("Failed to create itch.io-linked Grudge account");
+  }
+  await stampItchLink(user.id, itch);
+  return { user, isNew };
+}
+
 /** Connects Telegram to an account that is already signed in. */
 export async function linkTelegramToUser(userId: string, tg: { id: string; username?: string | null }): Promise<void> {
   const [taken] = await q<{ user_id: string }>(
@@ -648,7 +680,7 @@ export async function markHasPassword(userId: string): Promise<void> {
 export async function readConnections(userId: string) {
   const [u] = await q(
     `SELECT username, email, email_verified_at, discord_id, discord_username, puter_user_id, puter_username, google_id,
-            has_password, auth_method FROM users WHERE id = $1`,
+            itch_id, itch_username, has_password, auth_method FROM users WHERE id = $1`,
     [userId],
   );
   const [tg] = await q(
@@ -659,7 +691,7 @@ export async function readConnections(userId: string) {
   const is = (prefix: string) => name.startsWith(`${prefix}:`);
   return {
     // People who came in another way can pick a username without ever setting a password.
-    password: u?.has_password === true || (!u?.auth_method && !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):|^(guest|puter)_/i.test(name)),
+    password: u?.has_password === true || (!u?.auth_method && !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram|itch):|^(guest|puter)_/i.test(name)),
     emailConfirmed: !!u?.email_verified_at,
     google: !!u?.google_id || is("google"),
     discord: !!u?.discord_id || is("discord"),
@@ -669,6 +701,8 @@ export async function readConnections(userId: string) {
     telegram: !!tg || is("telegram"),
     telegramName: (tg?.telegram_username as string) || null,
     phone: is("phone"),
+    itch: !!u?.itch_id || is("itch"),
+    itchName: (u?.itch_username as string) || null,
   };
 }
 
@@ -679,7 +713,8 @@ export function listLinkedProviders(user: IdentityUser): string[] {
   if (user.puter_user_id || user.username?.startsWith("puter:")) p.add("puter");
   if (user.spawn_user_id || user.username?.startsWith("spawn:")) p.add("spawn");
   if (user.username?.startsWith("telegram:")) p.add("telegram");
-  if (user.username?.startsWith("wallet:")) p.add("phantom");
+  if (user.username?.startsWith("google:")) p.add("google");
+  if (user.username?.startsWith("itch:")) p.add("itch");
   if (user.username?.startsWith("phone:")) p.add("phone");
   if (user.email) p.add("email");
   if (p.size === 0) p.add("grudge");

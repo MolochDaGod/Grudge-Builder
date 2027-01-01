@@ -184,7 +184,7 @@ function mapUpstreamPath(url, opts) {
   const path = url.pathname;
   const params = new URLSearchParams(url.search);
 
-  // Account settings (Add Solana wallet + username) — same auth HTML, account view
+  // Account settings (ways to sign in + username) — same auth HTML, account view
   if (path === "/account" || path === "/account/") {
     const q = new URLSearchParams();
     q.set("view", "account");
@@ -418,7 +418,7 @@ function securityHeaders() {
   return {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    // Keep window.opener so Puter / Google / wallet sign-in popups can return.
+    // Keep window.opener so Puter / Google sign-in popups can return.
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Permissions-Policy": "popups=*",
     "Content-Security-Policy": `frame-ancestors ${frameAncestors}`,

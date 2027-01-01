@@ -9,7 +9,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { verifyGrudgeJwt } from "../lib/grudgeJwt";
 import { storage } from "../storage";
-import { getWalletOverview, listLinkedWallets } from "../services/walletAccess";
+import { getWalletOverview } from "../services/walletAccess";
 import type { AccountInventoryItem } from "@shared/schema";
 
 /** Prefer SESSION_SECRET (auth.ts) then JWT_SECRET / GRUDGE_JWT_SECRET — use first non-empty candidate only. */
@@ -61,9 +61,12 @@ function requireSession(req: Request, res: Response, next: NextFunction): void {
 function detectProviders(username: string): string[] {
   const providers: string[] = [];
   if (username.startsWith("puter:")) providers.push("puter");
-  else if (username.startsWith("wallet:")) providers.push("solana");
   else if (username.startsWith("discord:")) providers.push("discord");
   else if (username.startsWith("phone:")) providers.push("phone");
+  else if (username.startsWith("google:")) providers.push("google");
+  else if (username.startsWith("spawn:")) providers.push("spawn");
+  else if (username.startsWith("itch:")) providers.push("itch");
+  else if (username.startsWith("wallet:")) return providers;
   else providers.push("email");
   return providers;
 }
@@ -227,18 +230,20 @@ export function registerMeRoutes(app: Express): void {
 
       const labels: Record<string, string> = {
         puter: "Puter",
-        solana: "Solana Wallet",
+        spawn: "Spawn ID",
+        itch: "itch.io",
         discord: "Discord",
         phone: "Phone",
         email: "Email / password",
         google: "Google",
       };
 
-      const all: Array<"discord" | "google" | "phone" | "solana" | "puter" | "email"> = [
+      const all: Array<"discord" | "google" | "phone" | "spawn" | "itch" | "puter" | "email"> = [
         "discord",
         "google",
         "phone",
-        "solana",
+        "spawn",
+        "itch",
         "puter",
         "email",
       ];
@@ -251,9 +256,7 @@ export function registerMeRoutes(app: Express): void {
           detail:
             provider === "email" && user.email
               ? user.email
-              : provider === "solana" && linked.has("solana")
-                ? user.username.replace(/^wallet:/, "")
-                : null,
+              : null,
         })),
       );
     } catch (e) {
@@ -271,14 +274,8 @@ export function registerMeRoutes(app: Express): void {
         return;
       }
       const account = await storage.getOrCreateAccountForUser(userId);
-      const linked = await listLinkedWallets(account.id);
-      const solanaAddress =
-        linked.find((w) => w.isPrimary)?.walletAddress ||
-        linked[0]?.walletAddress ||
-        account.walletAddress ||
-        (user.username.startsWith("wallet:") ? user.username.slice("wallet:".length) : null);
       const spawnLink = await readSpawnLink(userId);
-      const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|spawn:|guest_)/i.test(
+      const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|spawn:|telegram:|itch:|guest_)/i.test(
         user.username,
       );
       res.json({
@@ -287,8 +284,6 @@ export function registerMeRoutes(app: Express): void {
         passkeys: await listPasskeys(userId).catch(() => []),
         spawn: !!spawnLink?.spawnUserId,
         spawnUsername: spawnLink?.spawnUsername || null,
-        solana: !!solanaAddress,
-        solanaAddress,
         username: usernameClaimed ? user.username : null,
         displayName: account.displayName || null,
         grudgeId: user.grudgeId || account.grudgeId || null,

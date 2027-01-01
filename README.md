@@ -329,7 +329,7 @@ Manual smoke baseline (re-probe on ship):
 
 **Grudge Warlords** is a browser fantasy MMO-lite / warcamp stack:
 
-1. **Sign in** with Grudge ID (`id.grudge-studio.com`) — email / Discord / Puter / wallet **link** to one `grudge_id`.
+1. **Sign in** with Grudge ID (`id.grudge-studio.com`) — password, Google, Discord, Spawn ID, Puter and itch.io all open one `grudge_id`. No wallet needed.
 2. **Create or load a Warlords hero** — production create is **GCS** (`character.grudge-studio.com?era=warlords`) → Railway **UUID**.
 3. **Home island / tutorial / play** — load that UUID; bag is account-scoped, professions/gear character-scoped.
 4. **Open world (Warlords 9 sectors)** — `/play?sector=haven_shore&mode=zone` (PVE trade village foundation, map ocean only).

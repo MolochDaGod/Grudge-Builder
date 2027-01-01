@@ -55,6 +55,40 @@ export async function verifyPuterToken(token: unknown, get: Fetcher = fetch): Pr
   };
 }
 
+export type ItchProof = { id: string; username: string; name: string | null };
+
+/**
+ * Swaps itch.io's one-time code for the player it belongs to. The code only works together with our client id and the
+ * verifier this browser started with (PKCE), so a code made for another site or another person is refused by itch.io.
+ * The token is used once to ask who it is, and is not stored or logged. https://itch.io/docs/api/oauth
+ */
+export async function verifyItchCode(
+  o: { code: unknown; verifier: string; clientId: string; redirectUri: string },
+  get: Fetcher = fetch,
+): Promise<ItchProof> {
+  if (typeof o.code !== "string" || !o.code || o.code.length > 2048) throw new ProofError("itch.io didn't confirm this sign-in. Try again.");
+  const ask = async (url: string, init: RequestInit) => {
+    const res = await get(url, { ...init, signal: AbortSignal.timeout(10_000), redirect: "error" }).catch(() => null);
+    if (!res || res.status >= 500) throw new ProofError("itch.io isn't answering. Try again, or use another way to sign in.", 503);
+    return res.ok ? ((await res.json().catch(() => null)) as Record<string, any> | null) : null;
+  };
+  const token = await ask("https://api.itch.io/oauth/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: o.code,
+      code_verifier: o.verifier,
+      redirect_uri: o.redirectUri,
+      client_id: o.clientId,
+    }),
+  });
+  if (typeof token?.access_token !== "string") throw new ProofError("itch.io didn't confirm this sign-in. Try again.");
+  const who = (await ask("https://api.itch.io/profile", { headers: { Authorization: `Bearer ${token.access_token}` } }))?.user;
+  const id = String(who?.id ?? "");
+  if (!/^\d+$/.test(id) || typeof who.username !== "string") throw new ProofError("itch.io didn't say who this is. Try again.");
+  return { id, username: who.username, name: typeof who.display_name === "string" ? who.display_name : null };
+}
+
 export const TELEGRAM_CLIENT_ID = "8680051064";
 const TELEGRAM_ISSUER = "https://oauth.telegram.org";
 

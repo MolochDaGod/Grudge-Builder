@@ -2,6 +2,20 @@
 
 **One drop-in. Always returns to the origin that started login. Optimal token handoff.**
 
+## Ways to sign in
+
+| Way | Switched on by |
+|------|----------|
+| Grudge ID (username and password, or a passkey) | always on |
+| Google | `GOOGLE_CLIENT_ID`. Without it, Google works through Puter |
+| Discord | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
+| Spawn ID | `SPAWN_LOGIN_AGENT_TOKEN` |
+| Puter | always on |
+| itch.io | `ITCH_CLIENT_ID`, a public value. Make the app at itch.io/user/settings/oauth-apps with the address `https://id.grudge-studio.com/api/auth/itch/callback` |
+
+Telegram and phone stay under "More ways" for people who already use them. Grudge ID has no wallet sign-in, shows no wallet and makes no wallet.
+Linking a wallet for NFTs is a separate, optional thing on wallet.grudge-studio.com (`/api/wallet/link/*`).
+
 ## Drop-in
 
 ```html
