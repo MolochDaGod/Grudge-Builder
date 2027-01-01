@@ -195,9 +195,12 @@ export async function loadAnimationClip(path: string): Promise<THREE.AnimationCl
     return loadBakedAnimationClip(path);
   }
 
-  const url = resolveModelUrl(path);
+  // "set.glb#attack1" means the clip called attack1 in a file that holds many.
+  const [file, clipName] = path.split('#', 2);
+  const url = resolveModelUrl(file);
+  const cacheId = clipName ? `${url}#${clipName}` : url;
 
-  const cached = clipCache.get(url);
+  const cached = clipCache.get(cacheId);
   if (cached) return cached;
 
   try {
@@ -209,8 +212,16 @@ export async function loadAnimationClip(path: string): Promise<THREE.AnimationCl
       return null;
     }
 
-    const clip = optimizeAnimationClip(remapClipBoneNames(gltf.animations[0].clone()));
-    clipCache.set(url, clip);
+    const source = clipName
+      ? gltf.animations.find((a) => a.name === clipName)
+      : gltf.animations[0];
+    if (!source) {
+      console.warn(`No animation called ${clipName} in ${file}`);
+      return null;
+    }
+
+    const clip = optimizeAnimationClip(remapClipBoneNames(source.clone()));
+    clipCache.set(cacheId, clip);
     return clip;
   } catch (err) {
     console.warn(`Failed to load animation: ${path}`, err);

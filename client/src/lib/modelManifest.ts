@@ -21,6 +21,7 @@ import {
   RACE_GRUDGE6,
   resolveCanonicalRaceModelPath,
 } from "@shared/fleet/character";
+import { getBip001AnimationSet } from "@/lib/animation/weaponMoveSets";
 
 // ── R2 CDN base ─────────────────────────────────────────────────────────────
 const CDN = ASSET_CDN_BASE; // https://assets.grudge-studio.com
@@ -465,7 +466,12 @@ export function getCompatibleModelIds(): string[] {
 
 /** Get the animation set for a weapon type.
  *  Resolves all 17+ weapon types to the correct animation category. */
-export function getAnimationSet(weaponType: WeaponType): Partial<Record<AnimState3D, AnimationDef>> {
+export function getAnimationSet(
+  weaponType: WeaponType,
+  skeleton?: SkeletonType,
+): Partial<Record<AnimState3D, AnimationDef>> {
+  // Race kits: the Mixamo clips below can't bind to Bip001 bones
+  if (skeleton === "bip001") return getBip001AnimationSet(weaponType);
   // Direct match first (legacy weapon types match CDN folders directly)
   if (weaponType in WEAPON_ANIMATION_SETS) {
     return WEAPON_ANIMATION_SETS[weaponType as AnimCategory];
@@ -485,7 +491,7 @@ export function getCharacterAnimation(
   // Check model-specific overrides first
   if (model.animOverrides?.[state]) return model.animOverrides[state]!;
   // Then weapon-type set
-  const set = getAnimationSet(model.weaponType);
+  const set = getAnimationSet(model.weaponType, model.skeleton);
   return set[state] ?? null;
 }
 

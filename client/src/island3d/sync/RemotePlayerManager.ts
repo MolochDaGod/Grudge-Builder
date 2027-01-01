@@ -297,8 +297,8 @@ export class RemotePlayerManager {
         instance.animations.addClipFromGLTF(state, clip);
       }
 
-      // Load weapon-specific Mixamo animations from R2 CDN
-      const animSet = getAnimationSet(weaponType);
+      // This weapon's own moves, made for the Bip001 race kit loaded above
+      const animSet = getAnimationSet(weaponType, 'bip001');
       const animPaths: Partial<Record<AnimState, string>> = {};
       if (animSet.idle) animPaths.idle = resolveModelUrl(animSet.idle.file);
       if (animSet.run) animPaths.walk = resolveModelUrl(animSet.run.file);

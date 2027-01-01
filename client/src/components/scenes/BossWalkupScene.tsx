@@ -84,7 +84,7 @@ async function loadActor(
   );
   const controller = new AnimationController(loaded.mixer, loaded.scene);
   const weaponType = weaponTypeFromModel3d(m3d, classId) as WeaponType;
-  const animSet = getAnimationSet(weaponType);
+  const animSet = getAnimationSet(weaponType, "bip001");
   const animMap: Record<string, string> = {};
   for (const [state, def] of Object.entries(animSet)) {
     if (def) animMap[state] = (def as AnimationDef).file;
