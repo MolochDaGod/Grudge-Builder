@@ -418,8 +418,9 @@ function securityHeaders() {
   return {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    // Keep window.opener so Puter / Google sign-in popups can return.
-    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    // Login opens in its own window and hands the result back with window.opener. Any other value cuts that tie,
+    // because the game that opened the window sends no such header. Who may receive a result is decided by the login page.
+    "Cross-Origin-Opener-Policy": "unsafe-none",
     "Permissions-Policy": "popups=*",
     "Content-Security-Policy": `frame-ancestors ${frameAncestors}`,
   };
