@@ -1263,7 +1263,7 @@ async function resolvePuterUser(fromClick){
 async function linkPuterToGrudge(pu){
   const user = await api("/api/auth/puter-sso", {
     method:"POST",
-    body: JSON.stringify({ puterId: pu.uuid, puterUsername: pu.username, email: pu.email || undefined }),
+    body: JSON.stringify({ puterToken: puter.authToken }),
   });
   afterAuth(user, pu.email || "");
 }

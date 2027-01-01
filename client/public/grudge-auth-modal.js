@@ -79,7 +79,7 @@
           '<div id="grudgeFormRegister" style="display:none">' +
             '<input class="grudge-auth-field" id="grudgeRegUser" placeholder="Username (3\u201320 chars)" />' +
             '<input class="grudge-auth-field" id="grudgeRegEmail" placeholder="Email" type="email" />' +
-            '<input class="grudge-auth-field" id="grudgeRegPass" type="password" placeholder="Password (4+ chars)" />' +
+            '<input class="grudge-auth-field" id="grudgeRegPass" type="password" placeholder="Password (8+ characters)" />' +
             '<button class="grudge-btn-gold" onclick="window._grudgeAuth.doRegister()">Create Account</button>' +
           '</div>' +
 
@@ -274,7 +274,7 @@
               fetch(AUTH_BASE + '/api/auth/puter-link', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                body: JSON.stringify({ puterId: puterUser.uuid, displayName: puterUser.username }),
+                body: JSON.stringify({ puterToken: puter.authToken }),
               }).then(resolve).catch(resolve);
             }).catch(resolve);
             return;
@@ -498,7 +498,7 @@
         return fetch(AUTH_BASE + '/api/auth/puter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ puterId: user.uuid, displayName: user.username }),
+          body: JSON.stringify({ puterToken: puter.authToken }),
         })
           .then(function (r) { return r.json(); })
           .then(function (data) {

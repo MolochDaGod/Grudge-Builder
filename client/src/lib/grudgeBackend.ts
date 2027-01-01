@@ -541,16 +541,12 @@ export async function registerAccount(
   return handleAuthResponse(res, "grudge");
 }
 
-/** Grudge Auth via Puter SDK (Google, guest, etc.) */
-export async function loginWithPuter(
-  puterUuid: string,
-  puterUsername?: string,
-  email?: string,
-): Promise<AuthResponse> {
+/** Signs in with the Puter SDK's own token. The server asks Puter who it belongs to. */
+export async function loginWithPuter(puterToken: string, puterUsername?: string): Promise<AuthResponse> {
   const res = await fetch(`${API_BASE}/auth/puter`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ puterId: puterUuid, displayName: puterUsername, ...(email ? { email } : {}) }),
+    body: JSON.stringify({ puterToken }),
   });
   return handleAuthResponse(res, "puter", { puterUsername });
 }
@@ -984,9 +980,9 @@ export async function loginWithPuterSDK(): Promise<AuthResponse> {
     throw new Error("Sign-in was cancelled.");
   }
 
-  const email: string | undefined = user.email || undefined;
-  console.debug("[Auth] Puter email check:", email ? "email present" : "no email");
-  return loginWithPuter(user.uuid, user.username, email);
+  const puterToken = (puter as { authToken?: string }).authToken;
+  if (!puterToken) throw new Error("Could not retrieve your account. Please try again.");
+  return loginWithPuter(puterToken, user.username);
 }
 
 // ── Token verification ───────────────────────────────────────────────

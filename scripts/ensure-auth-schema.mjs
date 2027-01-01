@@ -80,6 +80,9 @@ for (const [col, ddl] of [
   ["last_login_at", "TIMESTAMPTZ"],
   ["avatar_url", "TEXT"],
   ["phone_number", "TEXT"],
+  // Set only when a provider confirmed the address (server/lib/identityLink.ts)
+  ["email_verified_at", "TIMESTAMPTZ"],
+  ["puter_email_verified", "BOOLEAN DEFAULT false"],
 ]) {
   await addColumn("users", col, ddl);
 }

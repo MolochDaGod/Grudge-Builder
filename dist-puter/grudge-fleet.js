@@ -471,12 +471,7 @@
     const res = await fleetFetch(FLEET.gameData + '/api/auth/puter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        puterUuid: pu.uuid,
-        puterId: pu.uuid,
-        puterUsername: pu.username,
-        displayName: pu.username,
-      }),
+      body: JSON.stringify({ puterToken: puter.authToken }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
