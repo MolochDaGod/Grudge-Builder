@@ -625,7 +625,16 @@ export async function linkTelegramToUser(userId: string, tg: { id: string; usern
   if (taken && taken.user_id !== userId) throw new LinkConflict("This Telegram account already opens a different Grudge account.");
   const [account] = await q<{ id: string; wallet_address: string | null }>(`SELECT id, wallet_address FROM accounts WHERE user_id = $1 LIMIT 1`, [userId]);
   if (!account) throw new Error("No account row");
-  await stampTelegramLink(account.id, account.wallet_address, tg);
+  // The check above gives the clear answer; this condition settles two people connecting the same Telegram at once.
+  const saved = await q(
+    `INSERT INTO telegram_links (telegram_user_id, account_id, wallet_address, telegram_username, linked_at)
+     VALUES ($1, $2, $3, $4, extract(epoch from now()) * 1000)
+     ON CONFLICT (telegram_user_id) DO UPDATE SET telegram_username = COALESCE(EXCLUDED.telegram_username, telegram_links.telegram_username)
+       WHERE telegram_links.account_id = EXCLUDED.account_id
+     RETURNING account_id`,
+    [tg.id, account.id, account.wallet_address || `tg_${tg.id}`, tg.username || null],
+  );
+  if (!saved.length) throw new LinkConflict("This Telegram account already opens a different Grudge account.");
 }
 
 /** Every way this person can sign in, from the columns that sign-in itself uses. */
@@ -641,7 +650,7 @@ export async function readConnections(userId: string) {
   const name = String(u?.username || "");
   const is = (prefix: string) => name.startsWith(`${prefix}:`);
   return {
-    password: !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):/.test(name),
+    password: !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):|^(guest|puter)_/i.test(name),
     emailConfirmed: !!u?.email_verified_at,
     google: !!u?.google_id || is("google"),
     discord: !!u?.discord_id || is("discord"),

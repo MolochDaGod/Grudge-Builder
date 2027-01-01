@@ -196,7 +196,9 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
       const label = deviceLabel(req.get("User-Agent") || "");
       const added = await sql(
         `INSERT INTO user_passkeys (id, user_id, public_key, counter, transports, label, studio_proof)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING RETURNING id`,
+         SELECT $1::text, $2::varchar, $3::bytea, $4::bigint, $5::text, $6::text, $7::text
+         WHERE (SELECT COUNT(*) FROM user_passkeys WHERE user_id = $2::varchar) < ${MAX_PASSKEYS}
+         ON CONFLICT (id) DO NOTHING RETURNING id`,
         [
           credential.id,
           me.userId,
@@ -208,7 +210,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
           typeof me.claims?.sp === "string" ? me.claims.sp : null,
         ],
       );
-      if (!added.length) throw new ProofError("That passkey is already in use.", 409);
+      if (!added.length) throw new ProofError("That passkey is already in use, or you have reached the limit.", 409);
       res.json({ success: true, label });
     } catch (e) {
       fail(res, e, "Auth/Passkey/add");
@@ -230,7 +232,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
         credential: { id: key.id, publicKey: new Uint8Array(key.public_key), counter: Number(key.counter) },
       }).catch(() => null);
       if (!result?.verified) throw new ProofError("Your device didn't confirm the passkey. Try again.");
-      await sql(`UPDATE user_passkeys SET counter = $2, last_used_at = NOW() WHERE id = $1`, [key.id, result.authenticationInfo.newCounter]);
+      await sql(`UPDATE user_passkeys SET counter = GREATEST(counter, $2), last_used_at = NOW() WHERE id = $1`, [key.id, result.authenticationInfo.newCounter]);
       await h.signIn(res, key.user_id, { proof: key.studio_proof });
     } catch (e) {
       fail(res, e, "Auth/Passkey/login");

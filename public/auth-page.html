@@ -1265,12 +1265,12 @@ const loadScript = (src) => new Promise((ok, bad) => {
 const providersReady = api("/api/auth/providers").catch(() => ({})).then((p) => {
   providers = p;
   $("btn-passkey").hidden = !(p.passkey && canPasskey());
-  $("btn-discord").hidden = p.discord === false;
+  $("btn-discord").hidden = !p.discord;
   $("btn-spawn").hidden = !p.spawn;
   $("btn-phone").hidden = !p.phone;
   if (p.google) {
     $("puter-lead").textContent = "Apple, Microsoft or Puter";
-    drawGoogle($("google-slot"), false).then(() => { $("google-slot").hidden = false; }).catch(() => {});
+    drawGoogle($("google-slot")).then(() => { $("google-slot").hidden = false; }).catch(() => {});
   }
   markLastWay();
 });
@@ -1279,21 +1279,21 @@ $("btn-puter").addEventListener("click", () => { remember("btn-puter"); runPuter
 $("btn-discord").addEventListener("click", () => { remember("btn-discord"); startOAuth("discord"); });
 
 /* Google's own button, once GOOGLE_CLIENT_ID is set on the server. */
-let googleLink = false;
-async function drawGoogle(slot, link){
+async function drawGoogle(slot){
   if (!(window.google && google.accounts && google.accounts.id)) await loadScript("https://accounts.google.com/gsi/client");
   google.accounts.id.initialize({
     client_id: providers.google,
     ux_mode: "popup",
     callback: async (r) => {
+      // Google keeps one callback for the whole page, so the view that is open decides what the button means.
+      const link = $("view-account").classList.contains("active");
       try {
-        const user = await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: r.credential, link: googleLink }) });
-        if (googleLink) { toast("Google connected.", "success"); return reloadAccount(); }
+        const user = await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: r.credential, link }) });
+        if (link) { toast("Google connected.", "success"); return reloadAccount(); }
         await afterAuth(user);
       } catch (e) { toast(e.message, "error"); }
     },
   });
-  googleLink = link;
   google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", shape: "rectangular", text: "continue_with", width: Math.min(360, slot.parentElement.clientWidth || 320) });
 }
 
@@ -1533,6 +1533,7 @@ $("btn-phantom").addEventListener("click", () => {
     window.open("https://phantom.app/", "_blank");
     return;
   }
+  remember("btn-phantom");
   openWalletModal("login");
 });
 if ($("wallet-modal-close")) $("wallet-modal-close").addEventListener("click", closeWalletModal);
@@ -1574,7 +1575,7 @@ $("em-password").addEventListener("keydown", (e) => { if (e.key === "Enter") sub
 $("em-username").addEventListener("keydown", (e) => { if (e.key === "Enter") $("em-password").focus(); });
 
 let phoneStage = "number";
-$("btn-phone").addEventListener("click", () => { setPhoneStage("number"); show("phone"); });
+$("btn-phone").addEventListener("click", () => { remember("btn-phone"); setPhoneStage("number"); show("phone"); });
 $("ph-back").addEventListener("click", () => show("choose"));
 function setPhoneStage(stage){
   phoneStage = stage; const code = stage === "code";
@@ -1742,6 +1743,7 @@ function normalizeMe(me){
 }
 
 async function signOutAll(){
+  lastSessionToken = "";
   try { await api("/api/auth/logout", { method:"POST", body:"{}" }); } catch {}
   if (typeof window.puter !== "undefined"){ try { await puter.auth.signOut(); } catch {} }
 }
@@ -1764,7 +1766,7 @@ function renderConnectionList(conn){
     d.append(n);
     if (onClick) {
       const b = document.createElement("button"); b.type = "button"; b.textContent = action; if (quiet) b.className = "quiet";
-      b.setAttribute("aria-label", action + " " + label);
+      b.setAttribute("aria-label", [action, label, detail].filter(Boolean).join(" "));
       b.addEventListener("click", async () => {
         b.disabled = true;
         try { await onClick(); } catch (e) { const m = passkeyError(e); if (m) toast(m, "error"); }
@@ -1783,7 +1785,7 @@ function renderConnectionList(conn){
   if (providers.passkey && canPasskey()) row(keys.length ? "Another passkey" : "Passkey", "Fingerprint, face or PIN", "Add", async () => { await passkeyAdd(); await done("Passkey added."); });
   way("Username and password", conn.password, conn.username ? "@" + conn.username : "", null);
   way("Google", conn.google, "", null);
-  if (!conn.google && providers.google) { const g = document.createElement("div"); g.className = "way-google"; g.style.marginBottom = "6px"; el.append(g); drawGoogle(g, true).catch(() => g.remove()); }
+  if (!conn.google && providers.google) { const g = document.createElement("div"); g.className = "way-google"; g.style.marginBottom = "6px"; el.append(g); drawGoogle(g).catch(() => g.remove()); }
   way("Puter", conn.puter, conn.puterName, async () => {
     if (!puterReady()) throw new Error("Puter is still loading. Try again in a moment.");
     await resolvePuterUser(true);
@@ -1862,7 +1864,7 @@ async function renderAccount(me){
     }
   }
   const addBtn = $("acct-add-wallet");
-  if (addBtn) addBtn.querySelector(".lead").textContent = solana ? "Add another Solana wallet" : "Add Solana wallet";
+  if (addBtn) { addBtn.hidden = !solana; addBtn.querySelector(".lead").textContent = "Add another Solana wallet"; }
   show("account");
 }
 
