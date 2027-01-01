@@ -83,8 +83,6 @@ for (const [col, ddl] of [
   // Set only when a provider confirmed the address (server/lib/identityLink.ts)
   ["email_verified_at", "TIMESTAMPTZ"],
   ["puter_email_verified", "BOOLEAN DEFAULT false"],
-  // The confirmed Puter name or email that gives studio rights (server/lib/verifiedRole.ts)
-  ["studio_proof", "TEXT"],
 ]) {
   await addColumn("users", col, ddl);
 }

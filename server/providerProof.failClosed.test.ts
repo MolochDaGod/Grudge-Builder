@@ -61,11 +61,14 @@ describe("studio rights", () => {
     expect(roleForProof("molochdadev")).toBe("player");
     expect(roleForProof(null)).toBe("player");
   });
-  it("are ignored in sessions from before this rule", () => {
-    expect(isAdminClaims({ role: "admin" })).toBe(false);
-    expect(isAdminClaims({ role: "master", rv: 1 })).toBe(false);
-    expect(isAdminClaims({ role: "player", rv: ROLE_VERSION })).toBe(false);
-    expect(isAdminClaims({ role: "admin", rv: ROLE_VERSION })).toBe(true);
+  it("need a session that carries the proof, whatever else it says", () => {
+    const claims = (o: object) => ({ role: "master", isAdmin: true, ...o });
+    expect(isAdminClaims(claims({}))).toBe(false);
+    expect(isAdminClaims(claims({ rv: 1, sp: "puter:molochdadev" }))).toBe(false);
+    expect(isAdminClaims(claims({ rv: ROLE_VERSION }))).toBe(false);
+    expect(isAdminClaims(claims({ rv: ROLE_VERSION, sp: "puter:someone" }))).toBe(false);
+    expect(isAdminClaims({ rv: ROLE_VERSION, sp: "puter:molochdadev" })).toBe(true);
+    expect(isAdminClaims(null)).toBe(false);
   });
   it("keep the list's names and emails from being typed in", () => {
     expect(isReservedName(" GrudaChain ")).toBe(true);

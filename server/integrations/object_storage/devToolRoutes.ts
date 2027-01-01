@@ -28,8 +28,8 @@ const JWT_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET || "";
 interface DevToolPayload {
   userId?: string;
   grudgeId?: string;
-  role?: string;
   rv?: number;
+  sp?: string;
   accountLevel?: "master_admin" | "admin" | "member" | "pleb";
 }
 

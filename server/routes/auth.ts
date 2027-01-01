@@ -39,7 +39,16 @@ import { buildScopedProfile } from "../lib/scopedProfile";
 import { isFleetAllowedReturnUrl, resolveFleetReturnUrl } from "@shared/fleet/authReturn";
 import { isStudioAdminRole, type StudioRole } from "@shared/fleet/adminAllowlist";
 import { ProofError, verifyPuterToken, verifyTelegramIdToken, type PuterProof } from "../lib/providerProof";
-import { ROLE_VERSION, isReservedEmail, isReservedName, rememberProof, sessionFacts, studioRoleOf } from "../lib/verifiedRole";
+import {
+  ROLE_VERSION,
+  confirmedEmailOf,
+  isConfirmedSession,
+  isReservedEmail,
+  isReservedName,
+  proofFor,
+  roleOfSession,
+  type SessionClaims,
+} from "../lib/verifiedRole";
 import {
   resolveDiscordGrudgeAccount,
   resolvePuterIdentity,
@@ -199,8 +208,6 @@ setInterval(() => {
   for (const [key, entry] of rateLimitMap) if (now > entry.resetAt) rateLimitMap.delete(key);
 }, 5 * 60_000).unref();
 
-const roleFor = async (userId: string, fresh: boolean): Promise<StudioRole> => (fresh ? studioRoleOf(userId) : "player");
-
 function getClientIp(req: Request): string {
   return (
     (req.get("cf-connecting-ip") as string) ||
@@ -270,26 +277,25 @@ async function verifyPassword(password: string, hash: string): Promise<boolean> 
 // ── JWT helpers ──────────────────────────────────────────────────────
 
 /**
- * `fresh` is true right after someone proved who they are, or when the session being renewed already came from such a
- * sign-in. Anything else can still be renewed, but never carries studio rights.
+ * `session` is a fresh one right after someone proved who they are, or the session being renewed. Older sessions can still
+ * be renewed, but never carry studio rights.
  */
-async function signToken(payload: { userId: string; grudgeId: string; username: string; fresh: boolean }): Promise<string> {
+async function signToken(payload: { userId: string; grudgeId: string; username: string; session: SessionClaims }): Promise<string> {
   if (!JWT_SECRET) {
     throw new Error("JWT secret not configured (SESSION_SECRET, JWT_SECRET, or GRUDGE_JWT_SECRET required)");
   }
-  // Role and email always come from the database, never from the caller. See server/lib/verifiedRole.ts.
-  const facts = await sessionFacts(payload.userId);
-  const role: StudioRole = payload.fresh ? facts.role : "player";
+  const { rv, sp } = payload.session ?? {};
+  const role: StudioRole = roleOfSession({ rv, sp, grudgeId: payload.grudgeId });
   const admin = isStudioAdminRole(role);
   return jwt.sign(
     {
       userId: payload.userId,
       grudgeId: payload.grudgeId,
       username: !admin && isReservedName(payload.username) ? "Player" : payload.username,
-      email: facts.email,
+      email: await confirmedEmailOf(payload.userId),
       role,
       isAdmin: admin,
-      ...(payload.fresh ? { rv: ROLE_VERSION } : {}),
+      ...(isConfirmedSession({ rv }) ? { rv: ROLE_VERSION, ...(sp ? { sp } : {}) } : {}),
     },
     JWT_SECRET,
     {
@@ -317,7 +323,7 @@ function detectProviders(username: string, identity?: IdentityUser | null): stri
 async function buildAuthResponse(
   user: { id: string; username: string; grudgeId: string | null; email?: string | null },
   account: { id: string; walletAddress: string | null; grudgeId: string | null; displayName?: string | null } | null,
-  opts: { fresh: boolean; name?: string | null; identity?: IdentityUser | null },
+  opts: { session: SessionClaims; name?: string | null; identity?: IdentityUser | null },
 ) {
   const { name: puterUsername, identity } = opts;
   const grudgeId = user.grudgeId || account?.grudgeId || "";
@@ -330,12 +336,12 @@ async function buildAuthResponse(
     identity?.puter_username ||
     identity?.discord_username ||
     (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
-  const role = await roleFor(user.id, opts.fresh);
+  const role = roleOfSession({ ...opts.session, grudgeId });
   const token = await signToken({
     userId: user.id,
     grudgeId,
     username: displayName,
-    fresh: opts.fresh,
+    session: opts.session,
   });
 
   return {
@@ -475,16 +481,19 @@ function trySessionUserId(req: Request): string | null {
   }
 }
 
-/** True when this session came from a sign-in that proved who the person is. Older sessions did not record that. */
-function sessionIsConfirmed(req: Request): boolean {
+/** The signed session that came with this request, if there is one. */
+function readSession(req: Request): SessionClaims {
   const token = readSessionToken(req);
-  if (!token || !JWT_SECRET) return false;
+  if (!token || !JWT_SECRET) return null;
   try {
-    return (verifyGrudgeJwt(token, JWT_SECRET) as { rv?: number }).rv === ROLE_VERSION;
+    return verifyGrudgeJwt(token, JWT_SECRET) as SessionClaims;
   } catch {
-    return false;
+    return null;
   }
 }
+
+/** A session that starts now, with someone who has just proved who they are. */
+const freshSession = (proof: string | null = null): SessionClaims => ({ rv: ROLE_VERSION, sp: proof });
 
 async function findUserForPasswordLogin(identifier: string) {
   const raw = String(identifier || "").trim();
@@ -581,7 +590,7 @@ function appendSsoParams(
 async function buildSsoUserPayload(
   user: { id: string; username: string; grudgeId: string | null; email?: string | null },
   account: { grudgeId?: string | null; displayName?: string | null; gbuxBalance?: number | null; avatarUrl?: string | null } | null,
-  opts: { isNew: boolean; puterUsername?: string | null; fresh: boolean },
+  opts: { isNew: boolean; puterUsername?: string | null; session: SessionClaims },
 ) {
   const grudgeId = user.grudgeId || account?.grudgeId || "";
   const displayName = resolveAccountDisplayName(user, account, [opts.puterUsername]);
@@ -597,7 +606,7 @@ async function buildSsoUserPayload(
     !claimed &&
     (opts.isNew || isAutoUsername(user.username));
 
-  const role = await roleFor(user.id, opts.fresh);
+  const role = roleOfSession({ ...opts.session, grudgeId });
   return {
     id: user.id,
     username: displayName,
@@ -628,7 +637,6 @@ async function resolvePuterGrudgeAccount(
     puterUsername: proof.username,
     email: proof.email,
   });
-  await rememberProof(identity.id, { puterUsername: proof.username, email: proof.email });
   const puterUsername = proof.username;
   let user = asSchemaUser(identity);
 
@@ -664,12 +672,18 @@ async function resolvePuterGrudgeAccount(
   return { user, account, isNew };
 }
 
-function mintLaunchToken(userId: string, grudgeId: string, audience: string, fresh: boolean): string {
+function mintLaunchToken(userId: string, grudgeId: string, audience: string, session: SessionClaims): string {
   if (!JWT_SECRET) {
     throw new Error("JWT secret not configured (SESSION_SECRET, JWT_SECRET, or GRUDGE_JWT_SECRET required)");
   }
   return jwt.sign(
-    { type: "launch", userId, grudgeId, aud: audience, ...(fresh ? { rv: ROLE_VERSION } : {}) },
+    {
+      type: "launch",
+      userId,
+      grudgeId,
+      aud: audience,
+      ...(isConfirmedSession(session) ? { rv: ROLE_VERSION, ...(session?.sp ? { sp: session.sp } : {}) } : {}),
+    },
     JWT_SECRET,
     { expiresIn: LAUNCH_TTL as jwt.SignOptions["expiresIn"] },
   );
@@ -770,8 +784,8 @@ export function registerAuthRoutes(app: Express) {
         grudgeId?: string;
         username?: string;
         rv?: number;
+        sp?: string;
       };
-      const confirmed = payload.rv === ROLE_VERSION;
       if (!payload.userId) {
         return res.redirect(302, loginFallback);
       }
@@ -801,13 +815,13 @@ export function registerAuthRoutes(app: Express) {
         userId: user.id,
         grudgeId,
         username: displayName,
-        fresh: confirmed,
+        session: payload,
       });
       // Dual handoff: full session + short launch for bridge-based satellites
       let launchToken = "";
       try {
         const aud = new URL(returnUrl).origin;
-        launchToken = mintLaunchToken(user.id, grudgeId, aud, confirmed);
+        launchToken = mintLaunchToken(user.id, grudgeId, aud, payload);
       } catch {
         /* ignore */
       }
@@ -922,7 +936,7 @@ export function registerAuthRoutes(app: Express) {
     try {
       const proof = await verifyPuterToken(req.body?.puterToken);
       const { user, account, isNew } = await resolvePuterGrudgeAccount(proof);
-      const response = await buildAuthResponse(user, account, { fresh: true, name: proof.username });
+      const response = await buildAuthResponse(user, account, { session: freshSession(proofFor({ puterUsername: proof.username, email: proof.email })), name: proof.username });
       setSessionCookie(res, response.token);
       res.json({ ...response, isNew });
     } catch (e: unknown) {
@@ -949,7 +963,13 @@ export function registerAuthRoutes(app: Express) {
     return "";
   }
 
-  async function buildSpawnAuthBody(identityUser: IdentityUser, spawn: SpawnAccount, isNew: boolean) {
+  async function buildSpawnAuthBody(
+    identityUser: IdentityUser,
+    spawn: SpawnAccount,
+    isNew: boolean,
+    /** When linking: the session that asked for it, so it keeps what it had. */
+    session: SessionClaims = freshSession(),
+  ) {
     const user = asSchemaUser(identityUser);
     let account = await ensureAccount(user.id);
     const display = (spawn.name || spawn.username).trim();
@@ -968,7 +988,7 @@ export function registerAuthRoutes(app: Express) {
       })
       .from(characters)
       .where(eq(characters.userId, user.id));
-    const response = await buildAuthResponse(user, account, { fresh: true, name: display, identity: identityUser });
+    const response = await buildAuthResponse(user, account, { session, name: display, identity: identityUser });
     return {
       ...response,
       isNew,
@@ -1035,7 +1055,7 @@ export function registerAuthRoutes(app: Express) {
       }
       const spawn = await verifySpawnToken(spawnToken);
       const user = await linkSpawnToGrudgeUser(payload.userId, spawn);
-      const body = await buildSpawnAuthBody(user, spawn, false);
+      const body = await buildSpawnAuthBody(user, spawn, false, readSession(req));
       setSessionCookie(res, body.token);
       res.json(body);
     } catch (e: unknown) {
@@ -1087,7 +1107,7 @@ export function registerAuthRoutes(app: Express) {
       const found = linkTo
         ? { user: await linkSpawnToGrudgeUser(linkTo, result.spawn), isNew: false }
         : await resolveSpawnGrudgeAccount(result.spawn);
-      const body = await buildSpawnAuthBody(found.user, result.spawn, found.isNew);
+      const body = await buildSpawnAuthBody(found.user, result.spawn, found.isNew, linkTo ? readSession(req) : undefined);
       setSessionCookie(res, body.token);
       res.json({ ...body, status: "done" });
     } catch (e: unknown) {
@@ -1153,9 +1173,9 @@ export function registerAuthRoutes(app: Express) {
           },
         });
       }
-      const response = await buildAuthResponse(user, account, { fresh: true, name: display });
+      const response = await buildAuthResponse(user, account, { session: freshSession(), name: display });
       setSessionCookie(res, response.token);
-      res.json({ ...response, ...(await buildSsoUserPayload(user, account, { isNew: false, puterUsername: display, fresh: true })) });
+      res.json({ ...response, ...(await buildSsoUserPayload(user, account, { isNew: false, puterUsername: display, session: freshSession() })) });
     } catch (e: unknown) {
       proofFailure(res, e, "Auth/Telegram");
     }
@@ -1165,11 +1185,11 @@ export function registerAuthRoutes(app: Express) {
     try {
       const proof = await verifyPuterToken(req.body?.puterToken);
       const { user, account, isNew } = await resolvePuterGrudgeAccount(proof);
-      const response = await buildAuthResponse(user, account, { fresh: true, name: proof.username });
+      const response = await buildAuthResponse(user, account, { session: freshSession(proofFor({ puterUsername: proof.username, email: proof.email })), name: proof.username });
       setSessionCookie(res, response.token);
       res.json({
         ...response,
-        ...(await buildSsoUserPayload(user, account, { isNew, puterUsername: proof.username, fresh: true })),
+        ...(await buildSsoUserPayload(user, account, { isNew, puterUsername: proof.username, session: freshSession(proofFor({ puterUsername: proof.username, email: proof.email })) })),
         isNew,
       });
     } catch (e: unknown) {
@@ -1204,7 +1224,7 @@ export function registerAuthRoutes(app: Express) {
         displayName?: string;
       };
 
-      const confirmed = sessionIsConfirmed(req);
+      const session = readSession(req);
 
       let [user] = await db.select().from(users).where(eq(users.id, payload.userId)).limit(1);
       if (!user) return res.status(404).json({ success: false, error: "User not found" });
@@ -1219,7 +1239,7 @@ export function registerAuthRoutes(app: Express) {
         if (!/^[a-zA-Z0-9_-]{3,30}$/.test(requested)) {
           return res.status(400).json({ success: false, error: "Invalid username" });
         }
-        if (isReservedName(requested) && !isStudioAdminRole(await roleFor(user.id, confirmed))) {
+        if (isReservedName(requested) && !isStudioAdminRole(roleOfSession({ ...session, grudgeId: user.grudgeId }))) {
           return res.status(409).json({ success: false, error: "Username taken" });
         }
         // Only enforce uniqueness on users.username when claiming a non-provider key
@@ -1259,7 +1279,7 @@ export function registerAuthRoutes(app: Express) {
         if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(typed) || typed.length > 254) {
           return res.status(400).json({ success: false, error: "That doesn't look like an email address" });
         }
-        if (isReservedEmail(typed) && !isStudioAdminRole(await roleFor(user.id, confirmed))) {
+        if (isReservedEmail(typed) && !isStudioAdminRole(roleOfSession({ ...session, grudgeId: user.grudgeId }))) {
           return res.status(409).json({ success: false, error: "Sign in with Discord or Puter to use this email" });
         }
         await setTypedEmail(user.id, typed);
@@ -1272,7 +1292,7 @@ export function registerAuthRoutes(app: Express) {
         await buildSsoUserPayload(
           { ...user, email: email?.trim().toLowerCase() || user.email },
           freshAccount ?? null,
-          { isNew: false, fresh: confirmed },
+          { isNew: false, session },
         ),
       );
     } catch (e: any) {
@@ -1288,7 +1308,7 @@ export function registerAuthRoutes(app: Express) {
       if (!token) return res.status(401).json({ error: "Authentication required" });
       if (!JWT_SECRET) return res.status(500).json({ error: "Authentication not configured" });
 
-      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId: string; grudgeId?: string; rv?: number };
+      const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId: string; grudgeId?: string; rv?: number; sp?: string };
       const audience = (req.body?.audience as string) || "";
       if (!audience || !/^https?:\/\//i.test(audience)) {
         return res.status(400).json({ error: "Valid audience URL required" });
@@ -1316,7 +1336,7 @@ export function registerAuthRoutes(app: Express) {
       const [user] = await db.select().from(users).where(eq(users.id, payload.userId)).limit(1);
       if (!user) return res.status(404).json({ error: "User not found" });
 
-      const launch = mintLaunchToken(user.id, user.grudgeId || payload.grudgeId || "", originOnly, payload.rv === ROLE_VERSION);
+      const launch = mintLaunchToken(user.id, user.grudgeId || payload.grudgeId || "", originOnly, payload);
       res.json({
         token: launch,
         expiresIn: LAUNCH_TTL,
@@ -1344,6 +1364,7 @@ export function registerAuthRoutes(app: Express) {
         username?: string;
         type?: string;
         rv?: number;
+        sp?: string;
       };
       // Do not refresh launch tokens into sessions here — use session/exchange
       if (payload.type === "launch") {
@@ -1363,7 +1384,7 @@ export function registerAuthRoutes(app: Express) {
       const response = await buildAuthResponse(
         { id: user.id, username: user.username, grudgeId: user.grudgeId },
         account,
-        { fresh: payload.rv === ROLE_VERSION },
+        { session: payload },
       );
       setSessionCookie(res, response.token);
       res.json({
@@ -1407,6 +1428,7 @@ export function registerAuthRoutes(app: Express) {
         username?: string;
         type?: string;
         rv?: number;
+        sp?: string;
       };
       if (payload.type === "launch") {
         return res.status(400).json({
@@ -1425,7 +1447,7 @@ export function registerAuthRoutes(app: Express) {
       const response = await buildAuthResponse(
         { id: user.id, username: user.username, grudgeId: user.grudgeId },
         account,
-        { fresh: payload.rv === ROLE_VERSION },
+        { session: payload },
       );
       setSessionCookie(res, response.token);
       res.json({
@@ -1447,7 +1469,7 @@ export function registerAuthRoutes(app: Express) {
     let grudgeId = "";
     let identityUserId = "";
     let decodedAud = "";
-    let confirmed = false;
+    let session: SessionClaims = null;
 
     if (!JWT_SECRET) {
       throw new Error("Authentication not configured");
@@ -1461,8 +1483,9 @@ export function registerAuthRoutes(app: Express) {
         sub?: string | number;
         aud?: string;
         rv?: number;
+        sp?: string;
       };
-      confirmed = decoded.rv === ROLE_VERSION;
+      session = { rv: decoded.rv, sp: decoded.sp };
       decodedAud = decoded.aud || "";
       if (decoded.type === "launch" && decoded.userId) {
         identityUserId = decoded.userId;
@@ -1511,7 +1534,7 @@ export function registerAuthRoutes(app: Express) {
       [user] = await db.select().from(users).where(eq(users.id, identityUserId)).limit(1);
     }
     if (!user) return { error: "User not found" as const };
-    return { user, confirmed };
+    return { user, session };
   }
 
   /** POST /api/auth/session/exchange — bridge launch token → session profile + JWT. */
@@ -1534,12 +1557,12 @@ export function registerAuthRoutes(app: Express) {
       const displayName =
         account?.displayName ||
         (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
-      const role = await roleFor(user.id, resolved.confirmed);
+      const role = roleOfSession({ ...resolved.session, grudgeId: user.grudgeId });
       const sessionToken = await signToken({
         userId: user.id,
         grudgeId: user.grudgeId || account?.grudgeId || "",
         username: displayName,
-        fresh: resolved.confirmed,
+        session: resolved.session,
       });
       setSessionCookie(res, sessionToken);
 
@@ -1584,7 +1607,7 @@ export function registerAuthRoutes(app: Express) {
       const response = await buildAuthResponse(
         { id: user.id, username: user.username, grudgeId: user.grudgeId },
         account,
-        { fresh: resolved.confirmed },
+        { session: resolved.session },
       );
       setSessionCookie(res, response.token);
       res.json({ ...response, success: true });
@@ -1663,7 +1686,7 @@ export function registerAuthRoutes(app: Express) {
         const [user] = await db.select().from(users).where(eq(users.id, sessionUserId)).limit(1);
         const fresh = await storage.getAccount(account.id);
         return res.json({
-          ...(await buildAuthResponse(user!, fresh ?? null, { fresh: sessionIsConfirmed(req) })),
+          ...(await buildAuthResponse(user!, fresh ?? null, { session: readSession(req) })),
           linked: true,
           walletAddress,
           setPrimary: result.setPrimary,
@@ -1715,7 +1738,7 @@ export function registerAuthRoutes(app: Express) {
       await persistLinkedWallet(account.id, walletAddress, provider, provider);
 
       const fresh = await storage.getAccount(account.id);
-      res.json(await buildAuthResponse(user, fresh ?? null, { fresh: true }));
+      res.json(await buildAuthResponse(user, fresh ?? null, { session: freshSession() }));
     } catch (e: any) {
       console.error("[Auth/PhantomVerify]", e);
       res.status(400).json({ success: false, error: e.message || "Wallet verify failed" });
@@ -1806,7 +1829,7 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const account = await ensureAccount(user.id);
-      res.json(await buildAuthResponse(user, account, { fresh: true }));
+      res.json(await buildAuthResponse(user, account, { session: freshSession() }));
     } catch (e: any) {
       console.error("[Auth/Login]", e);
       res.status(500).json({ success: false, error: e.message });
@@ -1900,7 +1923,7 @@ export function registerAuthRoutes(app: Express) {
       
       const fresh = await storage.getAccount(account.id);
       res.json({
-        ...(await buildAuthResponse(user, fresh || account, { fresh: true })),
+        ...(await buildAuthResponse(user, fresh || account, { session: freshSession() })),
         message: referrerAccount
           ? "Welcome to Grudge Warlords! Your referral bonus has been applied."
           : "Welcome to Grudge Warlords!",
@@ -1978,7 +2001,6 @@ export function registerAuthRoutes(app: Express) {
         username: proof.username,
         email: proof.email,
       });
-      await rememberProof(payload.userId, { puterUsername: proof.username, email: proof.email });
       const account = await ensureAccount(payload.userId);
       const identity = await fetchIdentityUserById(payload.userId);
       res.json({
@@ -2132,7 +2154,7 @@ export function registerAuthRoutes(app: Express) {
         global_name: discordUser.global_name,
         email: discordEmail,
       });
-      await rememberProof(identity.id, { email: discordEmail });
+      const session = freshSession(proofFor({ email: discordEmail }));
       const user = asSchemaUser(identity);
       if (mergedByEmail) {
         console.log(
@@ -2172,14 +2194,14 @@ export function registerAuthRoutes(app: Express) {
         userId: user.id,
         grudgeId,
         username: displayName,
-        fresh: true,
+        session,
       });
       setSessionCookie(res, ssoToken);
 
       let launchToken = "";
       try {
         const aud = new URL(returnUrl).origin;
-        launchToken = mintLaunchToken(user.id, grudgeId, aud, true);
+        launchToken = mintLaunchToken(user.id, grudgeId, aud, session);
       } catch {
         /* ignore */
       }
@@ -2259,7 +2281,7 @@ export function registerAuthRoutes(app: Express) {
         userId: user.id,
         grudgeId,
         username: displayName,
-        fresh: true,
+        session: freshSession(),
       });
       setSessionCookie(res, ssoToken);
 
@@ -2271,7 +2293,7 @@ export function registerAuthRoutes(app: Express) {
         let launchToken = "";
         try {
           const aud = new URL(returnUrl).origin;
-          launchToken = mintLaunchToken(user.id, grudgeId, aud, true);
+          launchToken = mintLaunchToken(user.id, grudgeId, aud, freshSession());
         } catch {
           /* ignore */
         }
@@ -2289,7 +2311,7 @@ export function registerAuthRoutes(app: Express) {
       let launchToken = "";
       try {
         const aud = new URL(returnUrl).origin;
-        launchToken = mintLaunchToken(user.id, grudgeId, aud, true);
+        launchToken = mintLaunchToken(user.id, grudgeId, aud, freshSession());
       } catch {
         /* ignore */
       }
@@ -2355,7 +2377,7 @@ export function registerAuthRoutes(app: Express) {
 
       // Prefer email from DB; fall back to JWT claims (Puter SSO may mint with email)
       const email = user.email || payload.email || null;
-      const role = await roleFor(user.id, sessionIsConfirmed(req));
+      const role = roleOfSession({ ...readSession(req), grudgeId: user.grudgeId });
 
       const usernameClaimed = hasClaimedUsername(user, account, [payload.username]) && !isAutoUsername(user.username);
 
@@ -2539,7 +2561,7 @@ export function registerAuthRoutes(app: Express) {
 
       const account = await ensureAccount(user.id);
       const shortPhone = `${phone.slice(0, 3)}***${phone.slice(-4)}`;
-      res.json(await buildAuthResponse({ ...user, username: shortPhone }, account, { fresh: true }));
+      res.json(await buildAuthResponse({ ...user, username: shortPhone }, account, { session: freshSession() }));
     } catch (e: any) {
       console.error("[Auth/Phone/Verify]", e);
       res.status(500).json({ success: false, error: e.message });
