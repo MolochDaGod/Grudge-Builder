@@ -105,6 +105,7 @@ describe("studioOrigins: exact-host allowlist (no wildcard / suffix matching)", 
     "https://thc-labz.xyz/",
     "https://wallet.thc-labz.xyz/",
     "https://grudge-crafting.puter.site/",
+    "https://spawn.puter.site/",
     "https://warlord-genesis.vercel.app/auth/callback",
     "https://grudge-dungeons.vercel.app/",
   ];

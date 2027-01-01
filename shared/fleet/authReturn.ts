@@ -60,6 +60,7 @@ const EXACT_HOSTS = new Set([
   "grudgestudio.puter.site",
   "grudge-studio.puter.site",
   "grudge-heros.puter.site",
+  "spawn.puter.site",
   // Mine-Loader / Voxel Realms
   "mine-loader.vercel.app", // legacy Vercel — primary = mine.grudge-studio.com
   "mine.grudge-studio.com",

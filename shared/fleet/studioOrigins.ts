@@ -122,6 +122,7 @@ export const STUDIO_HOSTS = [
   "grudgewarlords.puter.site",
   "grudgestudio.puter.site",
   "grudge-heros.puter.site",
+  "spawn.puter.site", // Grudge Studio Arcade (Spawn games launcher)
   // vercel
   "grudge-studio-tool.vercel.app",
   "grudge-builder.vercel.app",
