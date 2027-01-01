@@ -21,13 +21,15 @@ import {
 // ---------------------------------------------------------------------------
 import jwt from "jsonwebtoken";
 import { verifyGrudgeJwt } from "../../lib/grudgeJwt";
+import { isAdminClaims } from "../../lib/verifiedRole";
 
 const JWT_SECRET = process.env.SESSION_SECRET || process.env.JWT_SECRET || "";
 
 interface DevToolPayload {
   userId?: string;
   grudgeId?: string;
-  isAdmin?: boolean;
+  role?: string;
+  rv?: number;
   accountLevel?: "master_admin" | "admin" | "member" | "pleb";
 }
 
@@ -59,7 +61,7 @@ function isWriter(req: Request): boolean {
     return !!adminPw && !!headerPw && adminPw === headerPw;
   }
   return (
-    p.isAdmin === true ||
+    isAdminClaims(p) ||
     p.accountLevel === "master_admin" ||
     p.accountLevel === "admin"
   );

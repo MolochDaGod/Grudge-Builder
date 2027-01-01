@@ -28,9 +28,8 @@ function isPathAllowed(filePath: string): boolean {
 }
 
 function requireAdmin(req: any, res: any, next: any) {
-  const isAdmin = req.headers["x-admin-access"] === "true" || 
-                  req.query.admin === "true" ||
-                  process.env.NODE_ENV === "development";
+  // Set by routes.ts from the signed session.
+  const isAdmin = req.studioAdmin === true || process.env.NODE_ENV === "development";
   
   if (!isAdmin) {
     return res.status(403).json({ error: "Admin access required" });

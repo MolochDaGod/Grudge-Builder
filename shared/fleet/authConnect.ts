@@ -449,6 +449,6 @@ export const FLEET_AUTH_WIRING_GUIDE = {
   ],
   puter: [
     "Browser: puter.auth.signIn({ attempt_temp_user_creation: true }) for silent guest cloud ID",
-    "Then POST /api/auth/puter-sso or /api/auth/puter with puterId uuid",
+    "Then POST /api/auth/puter-sso or /api/auth/puter with { puterToken: puter.authToken }; the server checks it with Puter",
   ],
 } as const;

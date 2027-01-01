@@ -274,7 +274,7 @@
               fetch(AUTH_BASE + '/api/auth/puter-link', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                body: JSON.stringify({ puterId: puterUser.uuid, displayName: puterUser.username }),
+                body: JSON.stringify({ puterToken: puter.authToken }),
               }).then(resolve).catch(resolve);
             }).catch(resolve);
             return;
@@ -498,7 +498,7 @@
         return fetch(AUTH_BASE + '/api/auth/puter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ puterId: user.uuid, displayName: user.username }),
+          body: JSON.stringify({ puterToken: puter.authToken }),
         })
           .then(function (r) { return r.json(); })
           .then(function (data) {

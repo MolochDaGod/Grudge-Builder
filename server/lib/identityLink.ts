@@ -90,6 +90,10 @@ export async function fetchIdentityUserById(id: string): Promise<IdentityUser | 
   return rows[0] ? mapRow(rows[0]) : null;
 }
 
+/**
+ * Finds the account a confirmed email belongs to. `users.email` counts only once a provider has confirmed it: a typed-in
+ * address proves nothing, so an account that merely claims it must never receive the real owner's sign-in.
+ */
 export async function findUserByEmail(email: string): Promise<IdentityUser | null> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return null;
@@ -99,9 +103,8 @@ export async function findUserByEmail(email: string): Promise<IdentityUser | nul
             puter_user_id, puter_username, puter_email,
             auth_method, display_name, is_admin
      FROM users
-     WHERE lower(coalesce(email,'')) = $1
-        OR lower(coalesce(discord_email,'')) = $1
-        OR lower(coalesce(puter_email,'')) = $1
+     WHERE (lower(email) = $1 AND email_verified_at IS NOT NULL)
+        OR lower(discord_email) = $1
      ORDER BY
        CASE WHEN grudge_id LIKE 'GRUDGE_%' THEN 0 ELSE 1 END,
        CASE WHEN lower(username) IN ('grudachain','molochdadev') THEN 0 ELSE 1 END,
@@ -142,6 +145,17 @@ export async function findUserByPuterId(puterId: string): Promise<IdentityUser |
   return rows[0] ? mapRow(rows[0]) : null;
 }
 
+/** An address the player typed in. It stays unconfirmed until a provider vouches for it. */
+export async function setTypedEmail(userId: string, email: string): Promise<void> {
+  await q(
+    `UPDATE users SET
+       email_verified_at = CASE WHEN lower(email) = $2 THEN email_verified_at END,
+       email = $2
+     WHERE id = $1`,
+    [userId, email.trim().toLowerCase()],
+  );
+}
+
 export async function stampDiscordLink(
   userId: string,
   discord: { id: string; username?: string | null; email?: string | null },
@@ -153,6 +167,8 @@ export async function stampDiscordLink(
        discord_username = $3,
        discord_email = COALESCE($4, discord_email),
        email = COALESCE(email, $4),
+       email_verified_at = CASE WHEN $4::text IS NOT NULL AND (email IS NULL OR lower(email) = $4)
+                                THEN COALESCE(email_verified_at, NOW()) ELSE email_verified_at END,
        auth_method = COALESCE(auth_method, 'discord'),
        last_login_at = NOW()
      WHERE id = $1`,
@@ -172,6 +188,8 @@ export async function stampPuterLink(
        puter_email = COALESCE($4, puter_email),
        puter_linked_at = COALESCE(puter_linked_at, NOW()),
        email = COALESCE(email, $4),
+       email_verified_at = CASE WHEN $4::text IS NOT NULL AND (email IS NULL OR lower(email) = $4)
+                                THEN COALESCE(email_verified_at, NOW()) ELSE email_verified_at END,
        auth_method = COALESCE(auth_method, 'puter'),
        last_login_at = NOW()
      WHERE id = $1`,

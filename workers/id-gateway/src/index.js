@@ -484,24 +484,16 @@ async function handleTelegramLogin(request, upstreamBase, upstreamHost) {
       headers: { "content-type": "application/json" },
     });
   }
-  const name = claims.preferred_username || claims.name || "";
   const headers = {
     "content-type": "application/json",
     accept: "application/json",
     host: upstreamHost,
   };
-  let upstream = await fetch(`${upstreamBase}/api/auth/telegram`, {
+  const upstream = await fetch(`${upstreamBase}/api/auth/telegram`, {
     method: "POST",
     headers,
     body: JSON.stringify({ id_token: body.id_token }),
   });
-  if (upstream.status === 404) {
-    upstream = await fetch(`${upstreamBase}/api/auth/puter-sso`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ puterId: `telegram:${tgId}`, puterUsername: name }),
-    });
-  }
   const outHeaders = new Headers(upstream.headers);
   corsHeaders(request).forEach((v, k) => outHeaders.set(k, v));
   Object.entries(securityHeaders()).forEach(([k, v]) => outHeaders.set(k, v));

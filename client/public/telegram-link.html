@@ -82,10 +82,7 @@
         const authRes = await fetch('/api/auth/puter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            puterId: user.uuid,
-            puterUsername: user.username,
-          }),
+          body: JSON.stringify({ puterToken: puter.authToken }),
         });
         const auth = await authRes.json();
         if (!authRes.ok || !auth.success) {

@@ -25,7 +25,7 @@
  *   POST /api/auth/phone/verify      — Verify SMS code and login
  */
 
-import type { Express, Request, Response } from "express";
+import type { Express, NextFunction, Request, Response } from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db";
@@ -37,15 +37,14 @@ import crypto from "node:crypto";
 import { storage } from "../storage";
 import { buildScopedProfile } from "../lib/scopedProfile";
 import { isFleetAllowedReturnUrl, resolveFleetReturnUrl } from "@shared/fleet/authReturn";
-import {
-  resolveStudioRole,
-  isStudioAdminRole,
-  type StudioRole,
-} from "@shared/fleet/adminAllowlist";
+import { isStudioAdminRole, type StudioRole } from "@shared/fleet/adminAllowlist";
+import { ProofError, verifyPuterToken, verifyTelegramIdToken, type PuterProof } from "../lib/providerProof";
+import { ROLE_VERSION, isReservedEmail, isReservedName, rememberProof, sessionFacts, studioRoleOf } from "../lib/verifiedRole";
 import {
   resolveDiscordGrudgeAccount,
   resolvePuterIdentity,
   stampPuterLink,
+  setTypedEmail,
   findUserByPuterId,
   listLinkedProviders,
   asSchemaUser,
@@ -174,6 +173,7 @@ const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const RATE_MAX_AUTH = 20; // max auth attempts per window
 const RATE_MAX_PHONE = 5; // max SMS sends per window
+const RATE_MAX_TARGET = 10; // max tries against one account or phone number per window
 
 function rateLimit(key: string, max: number): boolean {
   const now = Date.now();
@@ -255,48 +255,28 @@ async function verifyPassword(password: string, hash: string): Promise<boolean> 
 
 // ── JWT helpers ──────────────────────────────────────────────────────
 
-function signToken(payload: {
-  userId: string;
-  grudgeId: string;
-  username: string;
-  role?: StudioRole;
-  isAdmin?: boolean;
-  email?: string | null;
-}): string {
+async function signToken(payload: { userId: string; grudgeId: string; username: string }): Promise<string> {
   if (!JWT_SECRET) {
     throw new Error("JWT secret not configured (SESSION_SECRET, JWT_SECRET, or GRUDGE_JWT_SECRET required)");
   }
-  const role = payload.role ?? "player";
+  // Role and email always come from the database, never from the caller. See server/lib/verifiedRole.ts.
+  const { role, email } = await sessionFacts(payload.userId);
+  const admin = isStudioAdminRole(role);
   return jwt.sign(
     {
-      ...payload,
+      userId: payload.userId,
+      grudgeId: payload.grudgeId,
+      username: !admin && isReservedName(payload.username) ? "Player" : payload.username,
+      email,
       role,
-      isAdmin: payload.isAdmin === true || isStudioAdminRole(role),
+      isAdmin: admin,
+      rv: ROLE_VERSION,
     },
     JWT_SECRET,
     {
       expiresIn: JWT_EXPIRES as jwt.SignOptions["expiresIn"],
     },
   );
-}
-
-/** Resolve admin/master vs player for JWT + /me (TOP ADMIN = grudachain / grudgedev@gmail.com). */
-function resolveUserStudioRole(opts: {
-  user: { username?: string | null; email?: string | null; grudgeId?: string | null };
-  account?: { displayName?: string | null; grudgeId?: string | null } | null;
-  puterUsername?: string | null;
-  jwtRole?: string | null;
-  jwtIsAdmin?: boolean | null;
-}): StudioRole {
-  return resolveStudioRole({
-    email: opts.user.email,
-    username: opts.user.username,
-    displayName: opts.account?.displayName,
-    puterUsername: opts.puterUsername,
-    grudgeId: opts.user.grudgeId || opts.account?.grudgeId,
-    jwtRole: opts.jwtRole,
-    jwtIsAdmin: opts.jwtIsAdmin,
-  });
 }
 
 /**
@@ -315,7 +295,7 @@ function detectProviders(username: string, identity?: IdentityUser | null): stri
   return providers;
 }
 
-function buildAuthResponse(
+async function buildAuthResponse(
   user: { id: string; username: string; grudgeId: string | null; email?: string | null },
   account: { id: string; walletAddress: string | null; grudgeId: string | null; displayName?: string | null } | null,
   puterUsername?: string | null,
@@ -331,18 +311,11 @@ function buildAuthResponse(
     identity?.puter_username ||
     identity?.discord_username ||
     (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
-  const role = resolveUserStudioRole({
-    user,
-    account,
-    puterUsername: puterUsername || displayName,
-  });
-  const token = signToken({
+  const role = await studioRoleOf(user.id);
+  const token = await signToken({
     userId: user.id,
     grudgeId,
     username: displayName,
-    email: user.email || null,
-    role,
-    isAdmin: isStudioAdminRole(role),
   });
 
   return {
@@ -574,7 +547,7 @@ function appendSsoParams(
   }
 }
 
-function buildSsoUserPayload(
+async function buildSsoUserPayload(
   user: { id: string; username: string; grudgeId: string | null; email?: string | null },
   account: { grudgeId?: string | null; displayName?: string | null; gbuxBalance?: number | null; avatarUrl?: string | null } | null,
   opts: { isNew: boolean; puterUsername?: string | null },
@@ -593,11 +566,7 @@ function buildSsoUserPayload(
     !claimed &&
     (opts.isNew || isAutoUsername(user.username));
 
-  const role = resolveUserStudioRole({
-    user,
-    account,
-    puterUsername: opts.puterUsername,
-  });
+  const role = await studioRoleOf(user.id);
   return {
     id: user.id,
     username: displayName,
@@ -621,15 +590,15 @@ function buildSsoUserPayload(
  * Always stamps puter_* link columns on the resolved user.
  */
 async function resolvePuterGrudgeAccount(
-  puterId: string,
-  puterUsername?: string,
-  email?: string,
+  proof: PuterProof,
 ): Promise<{ user: typeof users.$inferSelect; account: Awaited<ReturnType<typeof ensureAccount>>; isNew: boolean }> {
   const { user: identity, isNew } = await resolvePuterIdentity({
-    puterId,
-    puterUsername,
-    email,
+    puterId: proof.id,
+    puterUsername: proof.username,
+    email: proof.email,
   });
+  await rememberProof(identity.id, { puterUsername: proof.username, email: proof.email });
+  const puterUsername = proof.username;
   let user = asSchemaUser(identity);
 
   let account = await ensureAccount(user.id);
@@ -795,18 +764,11 @@ export function registerAuthRoutes(app: Express) {
           ? user.username.split(":").slice(1).join(":")
           : user.username);
       const grudgeId = user.grudgeId || account?.grudgeId || payload.grudgeId || "";
-      const role = resolveUserStudioRole({
-        user,
-        account,
-        puterUsername: displayName,
-      });
-      const ssoToken = signToken({
+      const role = await studioRoleOf(user.id);
+      const ssoToken = await signToken({
         userId: user.id,
         grudgeId,
         username: displayName,
-        email: user.email || null,
-        role,
-        isAdmin: isStudioAdminRole(role),
       });
       // Dual handoff: full session + short launch for bridge-based satellites
       let launchToken = "";
@@ -925,33 +887,24 @@ export function registerAuthRoutes(app: Express) {
   /** SPA clients (e.g. ui.grudge-studio.com) use this for silent re-auth: returns JWT in JSON body. */
   app.post("/api/auth/puter", authRateLimit, async (req: Request, res: Response) => {
     try {
-      const puterUuid = req.body.puterUuid || req.body.puterId;
-      const puterUsername = req.body.puterUsername || req.body.displayName;
-      const email = req.body.email as string | undefined;
-      if (!puterUuid) {
-        return res.status(400).json({ success: false, error: "puterUuid or puterId required" });
-      }
-
-      const isGuest = puterUuid.startsWith("guest_");
-      if (isGuest) {
-        return res.status(403).json({
-          success: false,
-          error: "Guest product login is closed. Sign in with Grudge ID.",
-          hint: "https://id.grudge-studio.com/login",
-        });
-      }
-      const username = puterUsername || `Puter_${puterUuid.slice(-8)}`;
-
-      const { user, account, isNew } = await resolvePuterGrudgeAccount(puterUuid, puterUsername, email);
-
-      const response = buildAuthResponse(user, account, puterUsername || username);
-      if (!isGuest) setSessionCookie(res, response.token);
+      const proof = await verifyPuterToken(req.body?.puterToken);
+      const { user, account, isNew } = await resolvePuterGrudgeAccount(proof);
+      const response = await buildAuthResponse(user, account, proof.username);
+      setSessionCookie(res, response.token);
       res.json({ ...response, isNew });
-    } catch (e: any) {
-      console.error("[Auth/Puter]", e);
-      res.status(500).json({ success: false, error: e.message });
+    } catch (e: unknown) {
+      proofFailure(res, e, "Auth/Puter");
     }
   });
+
+  /** One answer for every sign-in that a provider did not confirm. */
+  function proofFailure(res: Response, e: unknown, where: string) {
+    if (e instanceof ProofError) {
+      return res.status(e.status).json({ success: false, error: e.message, hint: "https://id.grudge-studio.com/login" });
+    }
+    console.error(`[${where}]`, e instanceof Error ? e.message : "failed");
+    return res.status(500).json({ success: false, error: "Sign-in failed. Try again." });
+  }
 
   function readSpawnBearer(req: Request): string {
     const header = String(req.get("X-Spawn-Token") || "").trim();
@@ -982,7 +935,7 @@ export function registerAuthRoutes(app: Express) {
       })
       .from(characters)
       .where(eq(characters.userId, user.id));
-    const response = buildAuthResponse(user, account, display, identityUser);
+    const response = await buildAuthResponse(user, account, display, identityUser);
     return {
       ...response,
       isNew,
@@ -1117,28 +1070,13 @@ export function registerAuthRoutes(app: Express) {
    * POST /api/auth/puter-sso
    * Auth-page flow: simple Puter identity → scoped Grudge ID (email links existing accounts).
    */
-  app.post("/api/auth/telegram", authRateLimit, async (req: Request, res: Response) => {
+  app.post("/api/auth/telegram", authRateLimit, async (req: Request, res: Response, next: NextFunction) => {
+    // The Login Widget posts signed fields instead of an id_token; its own handler is registered further down.
+    if (!req.body?.id_token) return next();
     try {
-      const idToken = String(req.body?.id_token || "");
-      const parts = idToken.split(".");
-      if (parts.length !== 3) return res.status(401).json({ success: false, error: "Invalid Telegram token" });
-      const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as {
-        id?: number;
-        preferred_username?: string;
-        name?: string;
-        iss?: string;
-        aud?: string | number;
-        exp?: number;
-      };
-      if (payload.iss !== "https://oauth.telegram.org" || String(payload.aud) !== "8680051064") {
-        return res.status(401).json({ success: false, error: "Unexpected Telegram token" });
-      }
-      if (!payload.exp || payload.exp * 1000 < Date.now() - 60_000) {
-        return res.status(401).json({ success: false, error: "Telegram login expired" });
-      }
-      const tgId = String(payload.id || "");
-      if (!tgId) return res.status(400).json({ success: false, error: "Telegram user id missing" });
-      const display = payload.preferred_username || payload.name || `tg${tgId}`;
+      const proof = await verifyTelegramIdToken(req.body.id_token);
+      const tgId = proof.id;
+      const display = proof.username || proof.name || `tg${tgId}`;
       const keys = [`telegram:${tgId}`, `puter:telegram:${tgId}`];
       let [user] = await db.select().from(users).where(eq(users.username, keys[0])).limit(1);
       if (!user) {
@@ -1170,52 +1108,37 @@ export function registerAuthRoutes(app: Express) {
           telegramUserId: tgId,
           accountId: account.id,
           walletAddress: account.walletAddress,
-          telegramUsername: payload.preferred_username || null,
+          telegramUsername: proof.username,
         }).onConflictDoUpdate({
           target: telegramLinks.telegramUserId,
           set: {
             accountId: account.id,
             walletAddress: account.walletAddress,
-            telegramUsername: payload.preferred_username || null,
+            telegramUsername: proof.username,
           },
         });
       }
-      const response = buildAuthResponse(user, account, display);
+      const response = await buildAuthResponse(user, account, display);
       setSessionCookie(res, response.token);
-      res.json({ ...response, ...buildSsoUserPayload(user, account, { isNew: false, puterUsername: display }) });
-    } catch (e: any) {
-      console.error("[Auth/Telegram]", e);
-      res.status(500).json({ success: false, error: e.message || "Telegram sign-in failed" });
+      res.json({ ...response, ...(await buildSsoUserPayload(user, account, { isNew: false, puterUsername: display })) });
+    } catch (e: unknown) {
+      proofFailure(res, e, "Auth/Telegram");
     }
   });
 
   app.post("/api/auth/puter-sso", authRateLimit, async (req: Request, res: Response) => {
     try {
-      const puterId = req.body.puterId || req.body.puterUuid;
-      const puterUsername = req.body.puterUsername || req.body.displayName;
-      const email = req.body.email as string | undefined;
-      if (!puterId) {
-        return res.status(400).json({ success: false, error: "puterId required" });
-      }
-      if (String(puterId).startsWith("guest_")) {
-        return res.status(403).json({
-          success: false,
-          error: "Guest product login is closed. Sign in with Grudge ID.",
-          hint: "https://id.grudge-studio.com/login",
-        });
-      }
-
-      const { user, account, isNew } = await resolvePuterGrudgeAccount(puterId, puterUsername, email);
-      const response = buildAuthResponse(user, account, puterUsername);
+      const proof = await verifyPuterToken(req.body?.puterToken);
+      const { user, account, isNew } = await resolvePuterGrudgeAccount(proof);
+      const response = await buildAuthResponse(user, account, proof.username);
       setSessionCookie(res, response.token);
       res.json({
         ...response,
-        ...buildSsoUserPayload(user, account, { isNew, puterUsername }),
+        ...(await buildSsoUserPayload(user, account, { isNew, puterUsername: proof.username })),
         isNew,
       });
-    } catch (e: any) {
-      console.error("[Auth/Puter-SSO]", e);
-      res.status(500).json({ success: false, error: e.message || "SSO failed" });
+    } catch (e: unknown) {
+      proofFailure(res, e, "Auth/Puter-SSO");
     }
   });
 
@@ -1259,6 +1182,9 @@ export function registerAuthRoutes(app: Express) {
         if (!/^[a-zA-Z0-9_-]{3,30}$/.test(requested)) {
           return res.status(400).json({ success: false, error: "Invalid username" });
         }
+        if (isReservedName(requested) && !isStudioAdminRole(await studioRoleOf(user.id))) {
+          return res.status(409).json({ success: false, error: "Username taken" });
+        }
         // Only enforce uniqueness on users.username when claiming a non-provider key
         const [taken] = await db.select().from(users).where(eq(users.username, requested)).limit(1);
         if (taken && taken.id !== user.id) {
@@ -1276,8 +1202,7 @@ export function registerAuthRoutes(app: Express) {
           if (identity?.puter_user_id) {
             await stampPuterLink(user.id, {
               id: identity.puter_user_id,
-              username: requested,
-              email: identity.puter_email || identity.email,
+              username: identity.puter_username,
             });
           }
         } catch {
@@ -1293,14 +1218,21 @@ export function registerAuthRoutes(app: Express) {
       }
 
       if (email) {
-        await db.update(users).set({ email: email.trim().toLowerCase() }).where(eq(users.id, user.id));
+        const typed = String(email).trim().toLowerCase();
+        if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(typed) || typed.length > 254) {
+          return res.status(400).json({ success: false, error: "That doesn't look like an email address" });
+        }
+        if (isReservedEmail(typed) && !isStudioAdminRole(await studioRoleOf(user.id))) {
+          return res.status(409).json({ success: false, error: "Sign in with Discord or Puter to use this email" });
+        }
+        await setTypedEmail(user.id, typed);
       }
 
       markProfileComplete(user.id);
 
       const freshAccount = account ? await storage.getAccount(account.id) : await ensureAccount(user.id);
       res.json(
-        buildSsoUserPayload(
+        await buildSsoUserPayload(
           { ...user, email: email?.trim().toLowerCase() || user.email },
           freshAccount ?? null,
           { isNew: false },
@@ -1390,7 +1322,7 @@ export function registerAuthRoutes(app: Express) {
       if (!user) return res.status(404).json({ success: false, error: "User not found" });
 
       const account = await ensureAccount(user.id);
-      const response = buildAuthResponse(
+      const response = await buildAuthResponse(
         { id: user.id, username: user.username, grudgeId: user.grudgeId },
         account,
       );
@@ -1450,7 +1382,7 @@ export function registerAuthRoutes(app: Express) {
       if (!user) return res.status(404).json({ success: false, error: "User not found" });
 
       const account = await ensureAccount(user.id);
-      const response = buildAuthResponse(
+      const response = await buildAuthResponse(
         { id: user.id, username: user.username, grudgeId: user.grudgeId },
         account,
       );
@@ -1558,18 +1490,11 @@ export function registerAuthRoutes(app: Express) {
       const displayName =
         account?.displayName ||
         (user.username.includes(":") ? user.username.split(":").slice(1).join(":") : user.username);
-      const role = resolveUserStudioRole({
-        user,
-        account,
-        puterUsername: displayName,
-      });
-      const sessionToken = signToken({
+      const role = await studioRoleOf(user.id);
+      const sessionToken = await signToken({
         userId: user.id,
         grudgeId: user.grudgeId || account?.grudgeId || "",
         username: displayName,
-        email: user.email || null,
-        role,
-        isAdmin: isStudioAdminRole(role),
       });
       setSessionCookie(res, sessionToken);
 
@@ -1611,7 +1536,7 @@ export function registerAuthRoutes(app: Express) {
 
       const { user } = resolved;
       const account = await ensureAccount(user.id);
-      const response = buildAuthResponse(
+      const response = await buildAuthResponse(
         { id: user.id, username: user.username, grudgeId: user.grudgeId },
         account,
       );
@@ -1692,7 +1617,7 @@ export function registerAuthRoutes(app: Express) {
         const [user] = await db.select().from(users).where(eq(users.id, sessionUserId)).limit(1);
         const fresh = await storage.getAccount(account.id);
         return res.json({
-          ...buildAuthResponse(user!, fresh ?? null),
+          ...(await buildAuthResponse(user!, fresh ?? null)),
           linked: true,
           walletAddress,
           setPrimary: result.setPrimary,
@@ -1744,7 +1669,7 @@ export function registerAuthRoutes(app: Express) {
       await persistLinkedWallet(account.id, walletAddress, provider, provider);
 
       const fresh = await storage.getAccount(account.id);
-      res.json(buildAuthResponse(user, fresh ?? null));
+      res.json(await buildAuthResponse(user, fresh ?? null));
     } catch (e: any) {
       console.error("[Auth/PhantomVerify]", e);
       res.status(400).json({ success: false, error: e.message || "Wallet verify failed" });
@@ -1817,6 +1742,10 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ success: false, error: "Username and password required" });
       }
 
+      if (!rateLimit(`login:${String(username).trim().toLowerCase()}`, RATE_MAX_TARGET)) {
+        return res.status(429).json({ success: false, error: "Too many tries for this account. Try again later." });
+      }
+
       const user = await findUserForPasswordLogin(username);
       if (!user) {
         return res.status(401).json({ success: false, error: "Invalid username or password" });
@@ -1828,7 +1757,7 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const account = await ensureAccount(user.id);
-      res.json(buildAuthResponse(user, account));
+      res.json(await buildAuthResponse(user, account));
     } catch (e: any) {
       console.error("[Auth/Login]", e);
       res.status(500).json({ success: false, error: e.message });
@@ -1849,15 +1778,21 @@ export function registerAuthRoutes(app: Express) {
       if (!/^[a-zA-Z0-9_-]{3,30}$/.test(String(username).trim())) {
         return res.status(400).json({ success: false, error: "Username must be 3–30 letters, numbers, _ or -" });
       }
-      if (password.length < 4) {
-        return res.status(400).json({ success: false, error: "Password must be at least 4 characters" });
+      if (typeof password !== "string" || password.length < 8) {
+        return res.status(400).json({ success: false, error: "Password must be at least 8 characters" });
+      }
+      if (isReservedName(username)) {
+        return res.status(409).json({ success: false, error: "Username already taken" });
+      }
+      if (isReservedEmail(email)) {
+        return res.status(409).json({ success: false, error: "Sign in with Discord or Puter to use this email" });
       }
 
       // Check if username taken
       const [existing] = await db
         .select()
         .from(users)
-        .where(eq(users.username, username.trim()))
+        .where(sql`lower(${users.username}) = ${username.trim().toLowerCase()}`)
         .limit(1);
 
       if (existing) {
@@ -1887,7 +1822,7 @@ export function registerAuthRoutes(app: Express) {
           username: username.trim(),
           password: hashedPw,
           grudgeId,
-          email: email || null,
+          email: email ? String(email).trim().toLowerCase() : null,
         })
         .returning();
 
@@ -1916,7 +1851,7 @@ export function registerAuthRoutes(app: Express) {
       
       const fresh = await storage.getAccount(account.id);
       res.json({
-        ...buildAuthResponse(user, fresh || account),
+        ...(await buildAuthResponse(user, fresh || account)),
         message: referrerAccount
           ? "Welcome to Grudge Warlords! Your referral bonus has been applied."
           : "Welcome to Grudge Warlords!",
@@ -1976,10 +1911,8 @@ export function registerAuthRoutes(app: Express) {
       const payload = verifyGrudgeJwt(token, JWT_SECRET) as { userId?: string; grudgeId?: string };
       if (!payload.userId) return res.status(401).json({ success: false, error: "Invalid token" });
 
-      const puterUuid = (req.body?.puterUuid || req.body?.puterId) as string | undefined;
-      const puterUsername = (req.body?.puterUsername || req.body?.username) as string | undefined;
-      const email = (req.body?.email as string | undefined) || undefined;
-      if (!puterUuid) return res.status(400).json({ success: false, error: "puterUuid required" });
+      const proof = await verifyPuterToken(req.body?.puterToken);
+      const puterUuid = proof.id;
 
       const already = await findUserByPuterId(puterUuid);
       if (already && already.id !== payload.userId) {
@@ -1992,10 +1925,11 @@ export function registerAuthRoutes(app: Express) {
 
       // Stamp Puter onto the *authenticated* user — never create a second grudge_id.
       await stampPuterLink(payload.userId, {
-        id: puterUuid,
-        username: puterUsername ?? null,
-        email: email ?? null,
+        id: proof.id,
+        username: proof.username,
+        email: proof.email,
       });
+      await rememberProof(payload.userId, { puterUsername: proof.username, email: proof.email });
       const account = await ensureAccount(payload.userId);
       const identity = await fetchIdentityUserById(payload.userId);
       res.json({
@@ -2008,6 +1942,7 @@ export function registerAuthRoutes(app: Express) {
         providers: identity ? listLinkedProviders(identity) : ["puter"],
       });
     } catch (e: any) {
+      if (e instanceof ProofError) return proofFailure(res, e, "Auth/Puter-Link");
       res.status(400).json({ success: false, error: e?.message || "Invalid token" });
     }
   });
@@ -2133,7 +2068,9 @@ export function registerAuthRoutes(app: Express) {
         username?: string;
         global_name?: string;
         email?: string;
+        verified?: boolean;
       };
+      const discordEmail = discordUser.verified === true ? discordUser.email : undefined;
 
       if (!discordUser.id) {
         return res.redirect(`${returnUrl}?error=Discord+user+fetch+failed`);
@@ -2144,8 +2081,9 @@ export function registerAuthRoutes(app: Express) {
         id: discordUser.id,
         username: discordUser.username,
         global_name: discordUser.global_name,
-        email: discordUser.email,
+        email: discordEmail,
       });
+      await rememberProof(identity.id, { email: discordEmail });
       const user = asSchemaUser(identity);
       if (mergedByEmail) {
         console.log(
@@ -2181,18 +2119,11 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const grudgeId = user.grudgeId || account?.grudgeId || "";
-      const role = resolveUserStudioRole({
-        user,
-        account,
-        puterUsername: displayName,
-      });
-      const ssoToken = signToken({
+      const role = await studioRoleOf(user.id);
+      const ssoToken = await signToken({
         userId: user.id,
         grudgeId,
         username: displayName,
-        email: user.email || identity.email || null,
-        role,
-        isAdmin: isStudioAdminRole(role),
       });
       setSessionCookie(res, ssoToken);
 
@@ -2275,18 +2206,11 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const grudgeId = user.grudgeId || account?.grudgeId || "";
-      const role = resolveUserStudioRole({
-        user,
-        account,
-        puterUsername: displayName,
-      });
-      const ssoToken = signToken({
+      const role = await studioRoleOf(user.id);
+      const ssoToken = await signToken({
         userId: user.id,
         grudgeId,
         username: displayName,
-        email: user.email || null,
-        role,
-        isAdmin: isStudioAdminRole(role),
       });
       setSessionCookie(res, ssoToken);
 
@@ -2382,13 +2306,7 @@ export function registerAuthRoutes(app: Express) {
 
       // Prefer email from DB; fall back to JWT claims (Puter SSO may mint with email)
       const email = user.email || payload.email || null;
-      const role = resolveUserStudioRole({
-        user: { ...user, email },
-        account,
-        puterUsername: payload.username || account?.displayName,
-        jwtRole: payload.role,
-        jwtIsAdmin: payload.isAdmin,
-      });
+      const role = await studioRoleOf(user.id);
 
       const usernameClaimed = hasClaimedUsername(user, account, [payload.username]) && !isAutoUsername(user.username);
 
@@ -2475,6 +2393,10 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ success: false, error: "Valid phone number required" });
       }
 
+      if (!rateLimit(`phone-to:${phone}`, RATE_MAX_PHONE)) {
+        return res.status(429).json({ success: false, error: "Too many SMS requests. Try again later." });
+      }
+
       const accountSid = process.env.TWILIO_ACCOUNT_SID;
       const authToken = process.env.TWILIO_AUTH_TOKEN;
       const fromNumber = process.env.TWILIO_PHONE_NUMBER;
@@ -2527,6 +2449,10 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ success: false, error: "Phone and code required" });
       }
 
+      if (!rateLimit(`phone-try:${phone}`, RATE_MAX_TARGET)) {
+        return res.status(429).json({ success: false, error: "Too many tries. Ask for a new code later." });
+      }
+
       // Check stored code
       const codeKey = `phone_code:${phone}`;
       const stored = rateLimitMap.get(codeKey);
@@ -2564,7 +2490,7 @@ export function registerAuthRoutes(app: Express) {
 
       const account = await ensureAccount(user.id);
       const shortPhone = `${phone.slice(0, 3)}***${phone.slice(-4)}`;
-      res.json(buildAuthResponse({ ...user, username: shortPhone }, account));
+      res.json(await buildAuthResponse({ ...user, username: shortPhone }, account));
     } catch (e: any) {
       console.error("[Auth/Phone/Verify]", e);
       res.status(500).json({ success: false, error: e.message });

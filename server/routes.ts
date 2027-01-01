@@ -44,7 +44,7 @@ import { detectSpriteType, SPRITE_TYPES } from "@shared/definitions/spriteTypes"
 import { getClassStartingGear } from "@shared/definitions/tier0Items";
 import { equipToPanelSlot } from "@shared/inventory/equipment";
 import { panelEquipmentToModel3d, type PanelEquipmentSlot } from "@shared/fleet";
-import { resolveStudioRole, isStudioAdminRole } from "@shared/fleet/adminAllowlist";
+import { isAdminClaims, isReservedName } from "./lib/verifiedRole";
 import { resolveHeroIdentity } from "@shared/characterIdentity";
 import {
   applyCharacterProgressUpdate,
@@ -149,7 +149,7 @@ function extractGrudgeId(req: Request): string | null {
 }
 
 /** Returns true if the token belongs to an admin user */
-function isAdmin(req: Request): boolean {
+export function isAdmin(req: Request): boolean {
   const authHeader = req.get("Authorization") || req.get("X-Session-Token");
   const token = authHeader?.startsWith("Bearer ")
     ? authHeader.slice(7)
@@ -183,16 +183,7 @@ function isAdmin(req: Request): boolean {
       }
     }
     if (!payload) return false;
-    if (payload.isAdmin === true) return true;
-    // Allowlist: TOP ADMIN (grudachain / grudgedev@gmail.com) even on older JWTs without isAdmin
-    const role = resolveStudioRole({
-      email: payload.email,
-      username: payload.username,
-      grudgeId: payload.grudgeId,
-      jwtRole: payload.role,
-      jwtIsAdmin: payload.isAdmin,
-    });
-    return isStudioAdminRole(role);
+    return isAdminClaims(payload);
   } catch {
     return false;
   }
@@ -1468,27 +1459,15 @@ export async function registerRoutes(
           : typeof displayName === "string" && displayName.trim()
             ? displayName.trim().slice(0, 48)
             : undefined;
+      if (handle !== undefined && isReservedName(handle) && !isAdmin(req)) {
+        return res.status(409).json({ error: "Username taken" });
+      }
       if (handle !== undefined) safeUpdates.displayName = handle;
       if (displayName !== undefined && handle === undefined) safeUpdates.displayName = displayName;
       if (gold !== undefined) safeUpdates.gold = gold;
       if (premiumCurrency !== undefined) safeUpdates.premiumCurrency = premiumCurrency;
 
       const updated = await storage.updateAccount(account.id, safeUpdates);
-      if (handle) {
-        try {
-          const { stampPuterLink, fetchIdentityUserById } = await import("./lib/identityLink");
-          const identity = await fetchIdentityUserById(userId);
-          if (identity?.puter_user_id) {
-            await stampPuterLink(userId, {
-              id: identity.puter_user_id,
-              username: handle,
-              email: identity.puter_email || identity.email,
-            });
-          }
-        } catch {
-          /* puter_username column optional */
-        }
-      }
       res.json(updated);
     } catch (error) {
       console.error("Error updating account:", error);
@@ -3478,7 +3457,14 @@ export const AI_ANALYZED_SPRITES = ${JSON.stringify(manifestEntries, null, 2)};`
 
   // Register image storage routes
   const imageRoutes = await import("./routes/imageRoutes");
-  app.use("/api/images", imageRoutes.default);
+  app.use(
+    "/api/images",
+    (req: Request, _res: Response, next: NextFunction) => {
+      (req as any).studioAdmin = isAdmin(req);
+      next();
+    },
+    imageRoutes.default,
+  );
 
   // Register launcher routes (game engine launcher, asset scanner, draft AI)
   const launcherRoutes = await import("./routes/launcher");
