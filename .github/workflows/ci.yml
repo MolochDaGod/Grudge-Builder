@@ -63,21 +63,33 @@ jobs:
         if: env.DISCORD_WEBHOOK != ''
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_SYSTEM_WEBHOOK }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
-          curl -sf -X POST "$DISCORD_WEBHOOK" \
-            -H "Content-Type: application/json" \
-            -d "{
-              \"embeds\": [{
-                \"title\": \"🎮 Grudge Builder — Deployed to Vercel\",
-                \"color\": 16750848,
-                \"fields\": [
-                  {\"name\": \"Commit\", \"value\": \"[$SHORT_SHA](https://github.com/${{ github.repository }}/commit/${{ github.sha }})\", \"inline\": true},
-                  {\"name\": \"Site\", \"value\": \"[grudgewarlords.com](https://grudgewarlords.com)\", \"inline\": true}
-                ],
-                \"description\": \"${{ github.event.head_commit.message }}\"
-              }]
-            }" || echo "Discord notification skipped"
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const webhook = process.env.DISCORD_WEBHOOK;
+          const sha = process.env.COMMIT_SHA ?? '';
+          const short = sha.slice(0, 7);
+          const body = {
+            embeds: [{
+              title: '🎮 Grudge Builder — Deployed to Vercel',
+              color: 16750848,
+              fields: [
+                { name: 'Commit', value: `[${short}](https://github.com/${process.env.REPOSITORY}/commit/${sha})`, inline: true },
+                { name: 'Site', value: '[grudgewarlords.com](https://grudgewarlords.com)', inline: true },
+              ],
+              description: process.env.COMMIT_MESSAGE ?? '',
+            }],
+          };
+          const response = await fetch(webhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }).catch(() => null);
+          if (!response?.ok) console.log('Discord notification skipped');
+          JS
       - name: Check for hardcoded backend URLs
         run: |
           ! grep -Rn "https://api\.grudge-studio\.com" client/src/lib/api.ts client/src/lib/grudgeBackend.ts 2>/dev/null | grep -v "^[^:]*:[^:]*:[[:space:]]*//"
