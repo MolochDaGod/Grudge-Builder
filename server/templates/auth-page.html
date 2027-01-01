@@ -555,7 +555,7 @@ body {
   <section class="view" id="view-phone">
     <div class="view-title" id="ph-title">Sign in with phone</div>
     <div class="view-sub" id="ph-sub">We'll text you a code.</div>
-    <div class="field" id="ph-num-wrap"><label for="ph-number">Phone number</label><input class="input" id="ph-number" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" /><div class="hint">Start with + and your country code. Your phone company may charge for the text.</div></div>
+    <div class="field" id="ph-num-wrap"><label for="ph-number">Phone number</label><input class="input" id="ph-number" type="tel" autocomplete="tel" placeholder="+1 555 123 4567" /><div class="hint" style="color:var(--text-secondary)">Start with + and your country code. Your phone company may charge for the text.</div></div>
     <div class="field" id="ph-code-wrap" style="display:none"><label for="ph-code">Verification code</label><input class="input" id="ph-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="10" /></div>
     <button class="btn btn-primary" id="ph-submit" type="button"><span class="lead">Send code</span></button>
     <button class="btn-link" id="ph-again" type="button" style="display:none">Send a new code</button>
@@ -1583,7 +1583,7 @@ let phoneStage = "number", phoneLink = false;
 function startPhone(link){ phoneLink = link; $("ph-title").textContent = link ? "Connect your phone" : "Sign in with phone"; $("ph-code").value = ""; setPhoneStage("number"); show("phone"); $("ph-number").focus(); }
 $("btn-phone").addEventListener("click", () => { remember("btn-phone"); startPhone(false); });
 $("ph-back").addEventListener("click", () => phoneStage === "code" ? setPhoneStage("number") : show(phoneLink ? "account" : "choose"));
-$("ph-again").addEventListener("click", () => { setPhoneStage("number"); submitPhone(); });
+$("ph-again").addEventListener("click", sendPhone); // stays on the code screen, so the first code still works if this one fails
 function setPhoneStage(stage){
   phoneStage = stage; const code = stage === "code";
   $("ph-num-wrap").style.display = code ? "none" : "block";
@@ -1591,23 +1591,26 @@ function setPhoneStage(stage){
   $("ph-sub").textContent = code ? ("Enter the code sent to " + $("ph-number").value.trim()) : "We'll text you a code.";
   $("ph-submit").querySelector(".lead").textContent = code ? "Verify" : "Send code";
 }
+const phoneTyped = () => $("ph-number").value.replace(/[^\d+]/g, "").replace(/^00/, "+");
+async function sendPhone(){
+  const btn = $("ph-submit"), phone = phoneTyped();
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)){ toast("Start with + and your country code, like +1 555 123 4567.", "error"); return; }
+  busy(btn, true); $("ph-again").disabled = true; let sent = false;
+  try { await api("/api/auth/phone/send", { method:"POST", body: JSON.stringify({ phone }) }); sent = true; }
+  catch (e){ toast(e.message || "Couldn't send the code.", "error"); }
+  finally { busy(btn, false); $("ph-again").disabled = false; }
+  if (sent){ setPhoneStage("code"); toast("Code sent.", "success"); } // after busy, which puts the button's old words back
+  $(phoneStage === "code" ? "ph-code" : "ph-number").focus();
+}
 async function submitPhone(){
-  const btn = $("ph-submit"), phone = $("ph-number").value.replace(/[^\d+]/g, "").replace(/^00/, "+");
-  if (phoneStage === "number"){
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)){ toast("Start with + and your country code, like +1 555 123 4567.", "error"); return; }
-    busy(btn, true); let sent = false;
-    try { await api("/api/auth/phone/send", { method:"POST", body: JSON.stringify({ phone }) }); sent = true; }
-    catch (e){ toast(e.message || "Couldn't send the code.", "error"); }
-    finally { busy(btn, false); }
-    if (sent){ setPhoneStage("code"); toast("Code sent.", "success"); $("ph-code").focus(); } // after busy, which puts the button's old words back
-  } else {
-    const code = $("ph-code").value.trim();
-    if (!code){ toast("Enter the code from the text.", "error"); return; }
-    busy(btn, true);
-    try { const user = await api("/api/auth/phone/verify", { method:"POST", body: JSON.stringify({ phone, code, link: phoneLink || undefined }) }); $("ph-code").value = ""; if (phoneLink){ await reloadAccount(); show("account"); toast("Phone connected.", "success"); } else afterAuth(user); }
-    catch (e){ toast(e.message || "That code didn't work. Ask for a new one.", "error"); }
-    finally { busy(btn, false); }
-  }
+  if (phoneStage === "number") return sendPhone();
+  const btn = $("ph-submit"), phone = phoneTyped();
+  const code = $("ph-code").value.trim();
+  if (!code){ toast("Enter the code from the text.", "error"); return; }
+  busy(btn, true);
+  try { const user = await api("/api/auth/phone/verify", { method:"POST", body: JSON.stringify({ phone, code, link: phoneLink || undefined }) }); $("ph-code").value = ""; if (phoneLink){ await reloadAccount(); show("account"); toast("Phone connected.", "success"); } else afterAuth(user); }
+  catch (e){ toast(e.message || "That code didn't work. Ask for a new one.", "error"); }
+  finally { busy(btn, false); }
 }
 $("ph-submit").addEventListener("click", submitPhone);
 $("ph-number").addEventListener("keydown", (e) => { if (e.key === "Enter") submitPhone(); });
