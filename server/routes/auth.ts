@@ -55,6 +55,8 @@ import {
   stampPuterLink,
   setTypedEmail,
   findUserByPuterId,
+  findUserByDiscordId,
+  stampDiscordLink,
   listLinkedProviders,
   asSchemaUser,
   fetchIdentityUserById,
@@ -68,6 +70,7 @@ import {
 } from "../lib/identityLink";
 import { verifySpawnToken, SpawnTokenError, type SpawnAccount } from "../lib/spawnIdentity";
 import { SpawnCodeLogin } from "../lib/spawnCodeLogin";
+import { registerAuthMethods } from "./authMethods";
 import {
   verifyTelegramLoginWidget,
   telegramBotUsername,
@@ -479,6 +482,36 @@ function trySessionUserId(req: Request): string | null {
   } catch {
     return null;
   }
+}
+
+/** Who asked to connect Discord, from our own signed state. */
+function readDiscordLinkState(state: unknown): string | null {
+  if (typeof state !== "string" || !JWT_SECRET || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(state)) return null;
+  try {
+    const s = jwt.verify(state, JWT_SECRET, { algorithms: ["HS256"] }) as { type?: string; linkTo?: string };
+    return s.type === "discord-link" && s.linkTo ? s.linkTo : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchDiscordUser(code: string) {
+  const { DISCORD_CLIENT_ID: client_id = "", DISCORD_CLIENT_SECRET: client_secret = "" } = process.env;
+  const token = await fetch("https://discord.com/api/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id, client_secret, grant_type: "authorization_code", code, redirect_uri: discordRedirectUri() }),
+  }).then((r) => r.json() as Promise<{ access_token?: string }>);
+  if (!token.access_token) return null;
+  const who = (await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) =>
+    r.json(),
+  )) as { id?: string; username?: string; global_name?: string; email?: string; verified?: boolean };
+  return who.id ? { ...who, id: who.id } : null;
+}
+
+function clearSessionCookie(res: Response) {
+  const secure = process.env.NODE_ENV === "production" || process.env.FORCE_SECURE_COOKIES === "1" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `grudge_auth_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`);
 }
 
 /** The signed session that came with this request, if there is one. */
@@ -1685,8 +1718,10 @@ export function registerAuthRoutes(app: Express) {
         );
         const [user] = await db.select().from(users).where(eq(users.id, sessionUserId)).limit(1);
         const fresh = await storage.getAccount(account.id);
+        const response = await buildAuthResponse(user!, fresh ?? null, { session: readSession(req) });
+        setSessionCookie(res, response.token);
         return res.json({
-          ...(await buildAuthResponse(user!, fresh ?? null, { session: readSession(req) })),
+          ...response,
           linked: true,
           walletAddress,
           setPrimary: result.setPrimary,
@@ -1738,7 +1773,9 @@ export function registerAuthRoutes(app: Express) {
       await persistLinkedWallet(account.id, walletAddress, provider, provider);
 
       const fresh = await storage.getAccount(account.id);
-      res.json(await buildAuthResponse(user, fresh ?? null, { session: freshSession() }));
+      const response = await buildAuthResponse(user, fresh ?? null, { session: freshSession() });
+      setSessionCookie(res, response.token);
+      res.json(response);
     } catch (e: any) {
       console.error("[Auth/PhantomVerify]", e);
       res.status(400).json({ success: false, error: e.message || "Wallet verify failed" });
@@ -1829,7 +1866,9 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const account = await ensureAccount(user.id);
-      res.json(await buildAuthResponse(user, account, { session: freshSession() }));
+      const response = await buildAuthResponse(user, account, { session: freshSession() });
+      setSessionCookie(res, response.token);
+      res.json(response);
     } catch (e: any) {
       console.error("[Auth/Login]", e);
       res.status(500).json({ success: false, error: e.message });
@@ -1922,8 +1961,10 @@ export function registerAuthRoutes(app: Express) {
       markProfileComplete(user.id);
       
       const fresh = await storage.getAccount(account.id);
+      const response = await buildAuthResponse(user, fresh || account, { session: freshSession() });
+      setSessionCookie(res, response.token);
       res.json({
-        ...(await buildAuthResponse(user, fresh || account, { session: freshSession() })),
+        ...response,
         message: referrerAccount
           ? "Welcome to Grudge Warlords! Your referral bonus has been applied."
           : "Welcome to Grudge Warlords!",
@@ -1975,8 +2016,7 @@ export function registerAuthRoutes(app: Express) {
    */
   app.post("/api/auth/puter-link", async (req: Request, res: Response) => {
     try {
-      const authHeader = req.get("Authorization") || "";
-      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      const token = readSessionToken(req) || "";
       if (!token) return res.status(401).json({ success: false, error: "Auth required" });
       if (!JWT_SECRET) return res.status(500).json({ success: false, error: "Authentication not configured" });
 
@@ -2042,13 +2082,18 @@ export function registerAuthRoutes(app: Express) {
       return res.status(503).json({ success: false, error: "Discord OAuth not configured" });
     }
     const redirectUri = discordRedirectUri();
+    // Connecting Discord to an account that is already signed in: the state is signed, so only this person's own
+    // request can come back as theirs. It is not a session and holds no `userId`.
+    const linkTo = req.query.link === "1" ? trySessionUserId(req) : null;
+    if (req.query.link === "1" && !linkTo) return res.redirect("/login");
+    const state = linkTo ? jwt.sign({ type: "discord-link", linkTo }, JWT_SECRET, { expiresIn: "10m" }) : returnUrl;
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: "code",
       // Minimal scopes — easiest approval
       scope: "identify email",
-      state: returnUrl,
+      state,
     });
     // Do NOT set prompt=consent (forces re-auth every time). Discord only prompts when needed.
     res.redirect(`https://discord.com/api/oauth2/authorize?${params.toString()}`);
@@ -2090,6 +2135,24 @@ export function registerAuthRoutes(app: Express) {
       state?: string;
       error?: string;
     };
+    const linkTo = readDiscordLinkState(state);
+    if (linkTo) {
+      const back = (result: string) => res.redirect(`/account?discord=${result}`);
+      if (oauthError || !code) return back("cancelled");
+      // The same person has to be signed in here when Discord sends them back.
+      if (trySessionUserId(req) !== linkTo) return back("signin");
+      try {
+        const who = await fetchDiscordUser(code);
+        if (!who) return back("failed");
+        const owner = await findUserByDiscordId(who.id);
+        if (owner && owner.id !== linkTo) return back("taken");
+        await stampDiscordLink(linkTo, { id: who.id, username: who.global_name || who.username || null, email: who.verified === true ? who.email : null });
+        return back("connected");
+      } catch (e: unknown) {
+        console.error("[Auth/Discord-link]", e instanceof Error ? e.message : "failed");
+        return back("failed");
+      }
+    }
     const rawReturn = state || "https://grudgewarlords.com/";
     const returnUrl = validateReturnUrl(rawReturn, {
       base: requestBaseUrl(req),
@@ -2561,7 +2624,9 @@ export function registerAuthRoutes(app: Express) {
 
       const account = await ensureAccount(user.id);
       const shortPhone = `${phone.slice(0, 3)}***${phone.slice(-4)}`;
-      res.json(await buildAuthResponse({ ...user, username: shortPhone }, account, { session: freshSession() }));
+      const response = await buildAuthResponse({ ...user, username: shortPhone }, account, { session: freshSession() });
+      setSessionCookie(res, response.token);
+      res.json(response);
     } catch (e: any) {
       console.error("[Auth/Phone/Verify]", e);
       res.status(500).json({ success: false, error: e.message });
@@ -2696,6 +2761,24 @@ export function registerAuthRoutes(app: Express) {
       }
       res.status(500).json({ success: false, error: e.message || "Failed to get referral info" });
     }
+  });
+
+  registerAuthMethods(app, {
+    limit: authRateLimit,
+    session: (req) => {
+      const userId = trySessionUserId(req);
+      return userId ? { userId, claims: readSession(req) } : null;
+    },
+    signIn: async (res, userId, { name, proof, isNew = false }) => {
+      const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!user) throw new ProofError("That account is gone.");
+      const account = await ensureAccount(user.id);
+      const session = freshSession(proof ?? null);
+      const response = await buildAuthResponse(user, account, { session, name });
+      setSessionCookie(res, response.token);
+      res.json({ ...response, ...(await buildSsoUserPayload(user, account, { isNew, puterUsername: name, session })), isNew });
+    },
+    endSession: clearSessionCookie,
   });
 
   console.log(

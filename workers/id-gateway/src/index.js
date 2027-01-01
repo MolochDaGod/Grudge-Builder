@@ -520,6 +520,8 @@ function rewriteSetCookie(setCookieHeader) {
   if (!/;\s*Secure/i.test(c)) c += "; Secure";
   if (!/;\s*SameSite=/i.test(c)) c += "; SameSite=Lax";
   if (!/;\s*Path=/i.test(c)) c += "; Path=/";
+  // Signing out: this one has to end the cookie, not renew it.
+  if (/Max-Age=0(?:;|$)/i.test(c)) return c;
   if (/Max-Age=/i.test(c)) {
     c = c.replace(/Max-Age=\d+/i, `Max-Age=${SESSION_COOKIE_MAX_AGE}`);
   } else {

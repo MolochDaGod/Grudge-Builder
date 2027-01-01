@@ -204,83 +204,6 @@ body {
   height: 1px;
   background: var(--border);
 }
-.oauth-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.oauth, .prov {
-  aspect-ratio: 1;
-  padding: 0;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: border-color 0.15s, background 0.15s;
-}
-.oauth:hover:not(:disabled), .prov:hover:not(:disabled) {
-  border-color: var(--border-focus);
-  background: #1e1e26;
-}
-.oauth svg, .prov svg { width: 20px; height: 20px; }
-/* 4th option: Grudge ID via Puter (branded, labeled) */
-.oauth.oauth-grudge {
-  aspect-ratio: auto;
-  min-height: 72px;
-  padding: 8px 4px 6px;
-  gap: 4px;
-  grid-template-rows: 1fr auto;
-  border-color: rgba(201, 162, 39, 0.35);
-  background: linear-gradient(180deg, rgba(201, 162, 39, 0.08), var(--surface-raised));
-}
-.oauth.oauth-grudge:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: linear-gradient(180deg, rgba(201, 162, 39, 0.16), #1e1e26);
-}
-.oauth.oauth-grudge img {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  display: block;
-}
-.oauth.oauth-grudge .oauth-label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--gold);
-  line-height: 1.1;
-}
-.tg-login {
-  margin-top: 12px;
-  padding: 12px;
-  border-radius: var(--radius);
-  border: 1px solid rgba(41, 160, 219, 0.28);
-  background: linear-gradient(180deg, rgba(41, 160, 219, 0.08), rgba(17, 17, 24, 0.4));
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-}
-.tg-login-label {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #7ec8e8;
-}
-.tg-login iframe { margin: 0 auto; }
-.more-panel {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  display: grid;
-  gap: 8px;
-}
-.more-panel[hidden] { display: none; }
-.more-panel .btn-ghost { padding: 11px 14px; font-size: 0.875rem; }
-.more-panel .guest-row { text-align: center; margin-top: 4px; }
 .field { margin-bottom: 14px; }
 .field label {
   display: block;
@@ -537,7 +460,34 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-  #btn-spawn[hidden], #acct-link-spawn[hidden] { display: none; }
+[hidden] { display: none !important; }
+.ways { display: grid; gap: 8px; }
+.ways[hidden] { display: none; }
+.way {
+  display: flex; align-items: center; gap: 14px;
+  width: 100%; min-height: 52px; padding: 8px 16px;
+  font: inherit; font-size: 0.9375rem; text-align: left;
+  color: var(--text); background: var(--surface-raised);
+  border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer;
+}
+.way[hidden], .way-google[hidden] { display: none; }
+.way:hover:not(:disabled) { border-color: var(--border-focus); background: #1e1e26; }
+.way:focus-visible, .btn:focus-visible, .btn-more:focus-visible, .btn-link:focus-visible, .conn-item button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.way:disabled { opacity: 0.6; cursor: wait; }
+.way > svg { width: 22px; height: 22px; flex: none; color: var(--gold-bright); }
+.way span { min-width: 0; line-height: 1.3; }
+.way b { font-weight: inherit; }
+.way small { display: block; font-size: 0.75rem; color: var(--text-secondary); }
+.way.last { border-color: rgba(232, 197, 71, 0.6); background: linear-gradient(180deg, rgba(201, 162, 39, 0.16), rgba(201, 162, 39, 0.06)); }
+.way.last::after { content: "Last used"; margin-left: auto; flex: none; font-size: 0.75rem; color: var(--gold-bright); }
+.way-google { min-height: 44px; display: grid; justify-items: center; color-scheme: dark; }
+#more-panel { margin-top: 8px; }
+.conn-item { gap: 12px; }
+.conn-item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.conn-item small { display: block; color: var(--text-secondary); font-size: 0.75rem; }
+.conn-item button { flex: none; font: inherit; font-size: 0.8125rem; color: var(--gold-bright); background: none; border: 1px solid rgba(201, 162, 39, 0.35); border-radius: 8px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.conn-item button:hover { border-color: var(--gold-bright); }
+.conn-item button.quiet { color: var(--text-secondary); border-color: var(--border); }
 </style>
 </head>
 <body>
@@ -558,38 +508,23 @@ body {
     <div class="context-banner" id="context-banner" hidden>
       Continuing to <strong id="context-app">your app</strong>
     </div>
-    <p class="choose-lead" id="choose-lead">Sign in to sync progress, characters, and purchases across the fleet.</p>
-    <button class="btn btn-primary" id="btn-puter" type="button">
-      <span style="text-align:left;flex:1">
-        <span class="lead" id="puter-lead">Continue with Grudge ID</span>
-        <span class="sub" id="puter-sub">Recommended · secure one-tap sign-in</span>
-      </span>
-    </button>
-    <button class="btn btn-secondary" id="btn-email" type="button">Continue with email</button>
-    <button class="btn btn-secondary" id="btn-spawn" type="button" hidden>Continue with Spawn ID</button>
-    <div class="divider"><span>or</span></div>
-    <div class="oauth-row" role="group" aria-label="Sign-in providers">
-      <button class="oauth" id="btn-google" type="button" title="Google" aria-label="Sign in with Google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.48 14.97.5 12 .5A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 4.75 12 4.75z"/></svg></button>
-      <button class="oauth" id="btn-discord" type="button" title="Discord" aria-label="Sign in with Discord"><svg viewBox="0 0 24 24" fill="#5865F2" aria-hidden="true"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.9a13.6 13.6 0 0 0-.62 1.27 18.3 18.3 0 0 0-5.55 0A13 13 0 0 0 8.6 2.9a19.7 19.7 0 0 0-4.93 1.47C.55 9.04-.3 13.58.13 18.06a19.9 19.9 0 0 0 6.04 3.06c.49-.66.92-1.36 1.29-2.1-.71-.27-1.39-.6-2.03-.99.17-.12.34-.25.5-.38a14.2 14.2 0 0 0 12.14 0c.16.14.33.26.5.38-.64.39-1.32.72-2.03.99.37.74.8 1.44 1.29 2.1a19.8 19.8 0 0 0 6.04-3.06c.5-5.18-.85-9.68-3.55-13.69zM8.02 15.33c-1.18 0-2.15-1.08-2.15-2.4 0-1.32.95-2.4 2.15-2.4s2.17 1.09 2.15 2.4c0 1.32-.95 2.4-2.15 2.4zm7.96 0c-1.18 0-2.15-1.08-2.15-2.4 0-1.32.95-2.4 2.15-2.4s2.17 1.09 2.15 2.4c0 1.32-.94 2.4-2.15 2.4z"/></svg></button>
-      <button class="oauth" id="btn-github" type="button" title="GitHub" aria-label="Sign in with GitHub"><svg viewBox="0 0 24 24" fill="#e4e4e7" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg></button>
-      <!-- Grudge (4th): Puter SDK sign-in → /api/auth/puter-sso (fleet best practice + connections) -->
-      <button class="oauth oauth-grudge" id="btn-grudge" type="button" title="Grudge ID" aria-label="Sign in with Grudge">
-        <img src="/grudge-id-logo.png" width="28" height="28" alt="" decoding="async" />
-        <span class="oauth-label">Grudge</span>
-      </button>
-    </div>
-    <div class="tg-login" id="tg-login-wrap" aria-label="Telegram Login via @grudagamebot">
-      <div class="tg-login-label">Telegram · @grudagamebot</div>
-      <div id="tg-widget-slot"></div>
+    <p class="choose-lead" id="choose-lead">One account keeps your characters, friends and progress in every game.</p>
+    <div class="ways" id="ways">
+      <button class="way" id="btn-passkey" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4"/><path d="M2 20c0-3.3 2.7-6 6-6 1.2 0 2.3.3 3.2.9M17.5 12a3 3 0 1 0-2 0v7l1.5 1.5L18.5 19l-1-1 1-1-1-1z"/></svg><span>Use a passkey<small>Fingerprint, face or PIN</small></span></button>
+      <div class="way-google" id="google-slot" hidden></div>
+      <button class="way" id="btn-puter" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.48 14.97.5 12 .5A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 4.75 12 4.75z"/></svg><span><b id="puter-lead">Google, Apple or Microsoft</b><small id="puter-sub">Opens Puter, which checks who you are</small></span></button>
+      <button class="way" id="btn-discord" type="button"><svg viewBox="0 0 24 24" fill="#5865F2" aria-hidden="true"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.9a13.6 13.6 0 0 0-.62 1.27 18.3 18.3 0 0 0-5.55 0A13 13 0 0 0 8.6 2.9a19.7 19.7 0 0 0-4.93 1.47C.55 9.04-.3 13.58.13 18.06a19.9 19.9 0 0 0 6.04 3.06c.49-.66.92-1.36 1.29-2.1-.71-.27-1.39-.6-2.03-.99.17-.12.34-.25.5-.38a14.2 14.2 0 0 0 12.14 0c.16.14.33.26.5.38-.64.39-1.32.72-2.03.99.37.74.8 1.44 1.29 2.1a19.8 19.8 0 0 0 6.04-3.06c.5-5.18-.85-9.68-3.55-13.69zM8.02 15.33c-1.18 0-2.15-1.08-2.15-2.4 0-1.32.95-2.4 2.15-2.4s2.17 1.09 2.15 2.4c0 1.32-.95 2.4-2.15 2.4zm7.96 0c-1.18 0-2.15-1.08-2.15-2.4 0-1.32.95-2.4 2.15-2.4s2.17 1.09 2.15 2.4c0 1.32-.94 2.4-2.15 2.4z"/></svg><span>Discord</span></button>
+      <button class="way" id="btn-spawn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h6"/></svg><span>Spawn ID<small>Send us a code in Spawn chat</small></span></button>
+      <button class="way" id="btn-email" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Username and password</span></button>
     </div>
     <button class="btn-more" id="btn-more-toggle" type="button" aria-expanded="false" aria-controls="more-panel">
-      More options
+      More ways
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
     </button>
-    <div class="more-panel" id="more-panel" hidden>
-      <button class="btn btn-ghost" id="btn-phantom" type="button">Solana wallet</button>
-      <button class="btn btn-ghost" id="btn-phone" type="button">Phone number</button>
-      <div class="guest-row" hidden><button class="btn-link" id="btn-guest" type="button">Continue as guest</button></div>
+    <div class="ways" id="more-panel" hidden>
+      <button class="way" id="btn-telegram" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#54a9eb" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.9 8.9-8c.4-.4-.1-.5-.6-.2l-11 6.9-4.7-1.5c-1-.3-1-1 .2-1.5L20.5 3.1c.9-.3 1.6.2 1.4 1.2z"/></svg><span>Telegram</span></button>
+      <button class="way" id="btn-phone" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg><span>Phone number<small>We text you a code</small></span></button>
+      <button class="way" id="btn-phantom" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3"/><path d="M16 13.5h.01"/></svg><span>Solana wallet</span></button>
     </div>
   </section>
 
@@ -603,7 +538,7 @@ body {
   </section>
 
   <section class="view" id="view-email">
-    <div class="view-title" id="em-title">Sign in with email</div>
+    <div class="view-title" id="em-title">Sign in</div>
     <div class="view-sub" id="em-sub">Use your public username, the email on the account, or your Grudge ID (GRUDGE_…).</div>
     <div class="field" id="em-username-wrap"><label for="em-username">Username, email, or Grudge ID</label><input class="input" id="em-username" autocomplete="username" placeholder="ironjaw, you@email, or GRUDGE_…" /><div class="hint" id="em-username-hint">Username is your public handle. Grudge ID is the account number starting with GRUDGE_.</div></div>
     <div class="field" id="em-displayname-wrap" style="display:none"><label for="em-displayname">Display name <span style="font-weight:400;color:var(--text-muted)">(optional · shown in games)</span></label><input class="input" id="em-displayname" placeholder="Can differ from username" /></div>
@@ -647,7 +582,7 @@ body {
     <div class="view-sub" id="done-sub" style="display:none"></div>
     <div class="identity"><div class="name" id="done-name">—</div><div class="gid" id="done-gid">—</div></div>
     <button class="btn btn-primary" id="done-continue" type="button"><span class="lead" id="done-continue-label">Continue</span></button>
-    <button class="btn btn-secondary" id="done-add-wallet" type="button">Add Solana wallet</button>
+    <button class="btn btn-secondary" id="done-add-passkey" type="button" hidden>Sign in faster next time with a passkey</button>
     <div style="text-align:center;margin-top:14px">
       <button class="btn-link" id="done-account" type="button">Manage account</button>
       <button class="btn-link" id="done-switch" type="button">Use a different account</button>
@@ -676,12 +611,11 @@ body {
     <div class="stat-row" id="acct-gbux-row" style="display:none"><span>GBux balance</span><span id="acct-gbux">0</span></div>
     <div class="stat-row"><span>Account type</span><span id="acct-role">Player</span></div>
     <div class="conn-list">
-      <h3>Connected sign-in methods</h3>
+      <h3>Ways to sign in</h3>
       <div id="acct-connections"></div>
     </div>
     <button class="btn btn-primary" id="acct-add-wallet" type="button"><span class="lead">Add Solana wallet</span></button>
-    <button class="btn btn-ghost" id="acct-link-spawn" type="button" hidden>Link Spawn ID</button>
-    <button class="btn btn-ghost" id="acct-signout" type="button">Sign out everywhere</button>
+    <button class="btn btn-ghost" id="acct-signout" type="button">Sign out</button>
     <button class="btn-link back-link" id="acct-back" type="button">← Sign in page</button>
   </section>
 
@@ -1184,6 +1118,7 @@ function renderDone(user, autoClose, destLabel){
     if (continueLabel) continueLabel.textContent = "Continue";
   }
   $("done-continue").style.display = (isPopup || returnTo) ? "flex" : "none";
+  $("done-add-passkey").hidden = !!(autoClose || returnTo) || !canPasskey();
   show("done");
   if (autoClose) setTimeout(() => { try { window.close(); } catch {} }, 900);
   // If we still have a return destination, never leave the user stranded on id —
@@ -1266,17 +1201,11 @@ async function linkPuterToGrudge(pu){
   afterAuth(user, pu.email || "");
 }
 function refreshPuterButton(){
-  const lead = $("puter-lead"), small = $("puter-sub");
-  if (!lead || !small || !puterReady()) return;
-  if (!puter.auth.isSignedIn()){
-    lead.textContent = "Continue with Grudge ID";
-    small.textContent = "Recommended · secure one-tap sign-in";
-    return;
-  }
+  if (!puterReady() || !puter.auth.isSignedIn()) return;
   puter.auth.getUser().then((pu) => {
     if (!pu?.username) return;
-    lead.textContent = "Continue as @" + pu.username;
-    small.textContent = "Tap to link your Grudge Studio account";
+    $("puter-lead").textContent = "Continue as " + pu.username;
+    $("puter-sub").textContent = "Your Puter account on this device";
   }).catch(() => {});
 }
 
@@ -1298,14 +1227,7 @@ function startOAuth(provider){
     "&return_to=" + encodeURIComponent(redirect);
   location.href = CONFIG.apiBase + "/api/auth/" + provider + "/start?" + q;
 }
-/**
- * Grudge / Puter best-practice login (user gesture only):
- * 1. puter.auth.signIn() popup from click
- * 2. puter.auth.getUser() → uuid / username / email
- * 3. POST /api/auth/puter-sso → Grudge ID + JWT + linked connections
- * 4. handoff → redirect_uri with grudge_token / sso_token
- * Google also routes here (Puter hosts Google as a connection).
- */
+/** Puter's window offers Google, Apple, Microsoft and Puter's own accounts. The server asks Puter who the token belongs to. */
 async function runPuterGrudgeLogin(btn){
   if (!puterReady()){ toast("Sign-in is still loading — try again in a moment.", "error"); return; }
   const already = puter.auth.isSignedIn();
@@ -1321,62 +1243,120 @@ async function runPuterGrudgeLogin(btn){
     refreshPuterButton();
   }
 }
-$("btn-puter").addEventListener("click", () => runPuterGrudgeLogin($("btn-puter")));
-$("btn-grudge").addEventListener("click", () => runPuterGrudgeLogin($("btn-grudge")));
-// Google sign-in routes through Puter SDK (connections / Google via Puter)
-$("btn-google").addEventListener("click", () => runPuterGrudgeLogin($("btn-google")));
-$("btn-discord").addEventListener("click", () => startOAuth("discord"));
-$("btn-github").addEventListener("click", () => startOAuth("github"));
-
-/** Telegram Login Widget (@grudagamebot) — BotFather domain: id.grudge-studio.com */
-let tgWidgetMounted = false;
-async function mountTelegramLoginWidget(){
-  const wrap = $("tg-login-wrap");
-  const slot = $("tg-widget-slot");
-  if (!wrap || !slot || tgWidgetMounted) return;
-  let bot = "grudagamebot";
-  try {
-    const cfg = await fetch(CONFIG.apiBase + "/api/auth/telegram/widget-config", {
-      credentials: "include",
-      headers: { Accept: "application/json" },
-    }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (cfg && cfg.botUsername) bot = String(cfg.botUsername).replace(/^@/, "");
-  } catch (_) {}
-  window.__grudgeOnTelegramAuth = async function (user) {
-    try {
-      const body = Object.assign({}, user || {});
-      if (returnTo) body.returnTo = returnTo;
-      const data = await api("/api/auth/telegram", {
-        method: "POST",
-        body: JSON.stringify(body),
-      });
-      if (data.token || data.access_token) {
-        lastSessionToken = data.token || data.access_token;
-      }
-      toast("Signed in with Telegram.", "success");
-      await afterAuth({
-        token: data.token || data.access_token,
-        grudgeId: data.grudgeId,
-        displayName: data.username,
-        username: data.username,
-        needsProfile: !!data.isNew,
-      });
-    } catch (e) {
-      toast((e && e.message) || "Telegram sign-in failed.", "error");
-    }
-  };
-  slot.innerHTML = "";
-  const s = document.createElement("script");
-  s.async = true;
-  s.src = "https://telegram.org/js/telegram-widget.js?22";
-  s.setAttribute("data-telegram-login", bot);
-  s.setAttribute("data-size", "large");
-  s.setAttribute("data-radius", "8");
-  s.setAttribute("data-request-access", "write");
-  s.setAttribute("data-onauth", "__grudgeOnTelegramAuth(user)");
-  slot.appendChild(s);
-  tgWidgetMounted = true;
+/* ── Which ways work here, and the one used last on this device ── */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+};
+let providers = {};
+const WAY_KEY = "grudge_last_way";
+const remember = (id) => store.set(WAY_KEY, id);
+function markLastWay(){
+  const el = $(store.get(WAY_KEY) || "");
+  if (!el || !el.classList.contains("way") || el.hidden) return;
+  el.classList.add("last");
+  $("ways").prepend(el);
 }
+const loadScript = (src) => new Promise((ok, bad) => {
+  const s = document.createElement("script");
+  s.src = src; s.async = true; s.onload = ok; s.onerror = () => bad(new Error("That sign-in didn't load. Check your connection or ad blocker."));
+  document.head.appendChild(s);
+});
+const providersReady = api("/api/auth/providers").catch(() => ({})).then((p) => {
+  providers = p;
+  $("btn-passkey").hidden = !(p.passkey && canPasskey());
+  $("btn-discord").hidden = p.discord === false;
+  $("btn-spawn").hidden = !p.spawn;
+  $("btn-phone").hidden = !p.phone;
+  if (p.google) {
+    $("puter-lead").textContent = "Apple, Microsoft or Puter";
+    drawGoogle($("google-slot"), false).then(() => { $("google-slot").hidden = false; }).catch(() => {});
+  }
+  markLastWay();
+});
+
+$("btn-puter").addEventListener("click", () => { remember("btn-puter"); runPuterGrudgeLogin($("btn-puter")); });
+$("btn-discord").addEventListener("click", () => { remember("btn-discord"); startOAuth("discord"); });
+
+/* Google's own button, once GOOGLE_CLIENT_ID is set on the server. */
+let googleLink = false;
+async function drawGoogle(slot, link){
+  if (!(window.google && google.accounts && google.accounts.id)) await loadScript("https://accounts.google.com/gsi/client");
+  google.accounts.id.initialize({
+    client_id: providers.google,
+    ux_mode: "popup",
+    callback: async (r) => {
+      try {
+        const user = await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: r.credential, link: googleLink }) });
+        if (googleLink) { toast("Google connected.", "success"); return reloadAccount(); }
+        await afterAuth(user);
+      } catch (e) { toast(e.message, "error"); }
+    },
+  });
+  googleLink = link;
+  google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", shape: "rectangular", text: "continue_with", width: Math.min(360, slot.parentElement.clientWidth || 320) });
+}
+
+/* Telegram */
+async function telegramToken(){
+  if (!(window.Telegram && Telegram.Login && Telegram.Login.auth)) await loadScript("https://telegram.org/js/telegram-login.js");
+  const r = await new Promise((ok) => Telegram.Login.auth({ client_id: 8680051064, scope: ["profile", "write"], lang: "en" }, ok));
+  if (r && r.id_token) return r.id_token;
+  if (r && r.error && r.error !== "popup_closed") throw new Error("Telegram didn't finish the sign-in. Try again.");
+  return null;
+}
+$("btn-telegram").addEventListener("click", async () => {
+  const btn = $("btn-telegram"); busy(btn, true, "Opening…");
+  try {
+    const id_token = await telegramToken();
+    if (!id_token) return;
+    remember("btn-telegram");
+    await afterAuth(await api("/api/auth/telegram", { method: "POST", body: JSON.stringify({ id_token }) }));
+  } catch (e) { toast(e.message, "error"); }
+  finally { busy(btn, false); }
+});
+
+/* Passkeys: the device holds the key and checks it's you. Nothing to remember, nothing to phish. */
+function canPasskey(){ return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get); }
+const fromB64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const toB64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const withIds = (list) => (list || []).map((c) => ({ ...c, id: fromB64(c.id) }));
+function passkeyError(e){
+  if (e && (e.name === "NotAllowedError" || e.name === "AbortError")) return null; // closed or timed out
+  if (e && e.name === "InvalidStateError") return "This device already has a passkey for your account.";
+  return (e && e.message) || "That didn't work. Try again.";
+}
+async function passkeyLogin(){
+  const { step, options } = await api("/api/auth/passkey/options", { method: "POST", body: "{}" });
+  const c = await navigator.credentials.get({ publicKey: { ...options, challenge: fromB64(options.challenge), allowCredentials: withIds(options.allowCredentials) } });
+  const r = c.response;
+  return api("/api/auth/passkey/login", { method: "POST", body: JSON.stringify({ step, response: {
+    id: c.id, rawId: toB64(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(), authenticatorAttachment: c.authenticatorAttachment || undefined,
+    response: { clientDataJSON: toB64(r.clientDataJSON), authenticatorData: toB64(r.authenticatorData), signature: toB64(r.signature), userHandle: r.userHandle ? toB64(r.userHandle) : undefined },
+  } }) });
+}
+async function passkeyAdd(){
+  const { step, options } = await api("/api/auth/passkey/options", { method: "POST", body: JSON.stringify({ add: true }) });
+  const c = await navigator.credentials.create({ publicKey: { ...options, challenge: fromB64(options.challenge), user: { ...options.user, id: fromB64(options.user.id) }, excludeCredentials: withIds(options.excludeCredentials) } });
+  const r = c.response;
+  const done = await api("/api/auth/passkey/add", { method: "POST", body: JSON.stringify({ step, response: {
+    id: c.id, rawId: toB64(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults(), authenticatorAttachment: c.authenticatorAttachment || undefined,
+    response: { clientDataJSON: toB64(r.clientDataJSON), attestationObject: toB64(r.attestationObject), transports: r.getTransports ? r.getTransports() : [] },
+  } }) });
+  remember("btn-passkey");
+  return done;
+}
+$("btn-passkey").addEventListener("click", async () => {
+  const btn = $("btn-passkey"); busy(btn, true, "Waiting for your device…");
+  try { const user = await passkeyLogin(); remember("btn-passkey"); await afterAuth(user); }
+  catch (e) { const m = passkeyError(e); if (m) toast(m, "error"); }
+  finally { busy(btn, false); }
+});
+$("done-add-passkey").addEventListener("click", async () => {
+  const btn = $("done-add-passkey"); busy(btn, true);
+  try { await passkeyAdd(); busy(btn, false); btn.hidden = true; toast("Passkey added. Use it next time.", "success"); }
+  catch (e) { busy(btn, false); const m = passkeyError(e); if (m) toast(m, "error"); }
+});
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function base58(bytes){ if (!bytes || !bytes.length) return ""; const digits = [0]; for (let i=0;i<bytes.length;i++){ let carry = bytes[i]; for (let j=0;j<digits.length;j++){ carry += digits[j] << 8; digits[j] = carry % 58; carry = (carry / 58) | 0; } while (carry){ digits.push(carry % 58); carry = (carry / 58) | 0; } } let str = ""; for (let k=0; bytes[k] === 0 && k < bytes.length - 1; k++) str += "1"; for (let q=digits.length-1; q>=0; q--) str += B58[digits[q]]; return str; }
@@ -1559,12 +1539,12 @@ if ($("wallet-modal-close")) $("wallet-modal-close").addEventListener("click", c
 if ($("wallet-modal")) $("wallet-modal").addEventListener("click", (e) => { if (e.target === $("wallet-modal")) closeWalletModal(); });
 
 let emailMode = "login";
-$("btn-email").addEventListener("click", () => { setEmailMode("login"); show("email"); });
+$("btn-email").addEventListener("click", () => { remember("btn-email"); setEmailMode("login"); show("email"); $("em-username").focus(); });
 $("em-back").addEventListener("click", () => show("choose"));
 $("em-toggle").addEventListener("click", () => setEmailMode(emailMode === "login" ? "register" : "login"));
 function setEmailMode(mode){
   emailMode = mode; const reg = mode === "register";
-  $("em-title").textContent = reg ? "Create account" : "Sign in with email";
+  $("em-title").textContent = reg ? "Create account" : "Sign in";
   $("em-sub").textContent = reg ? "Pick a public username for this Grudge Studio account. Not your email, not your Grudge ID." : "Use your public username, the email on the account, or your Grudge ID (GRUDGE_…).";
   $("em-displayname-wrap").style.display = reg ? "block" : "none";
   $("em-username").placeholder = reg ? "public username (e.g. ironjaw)" : "ironjaw, you@email, or GRUDGE_…";
@@ -1580,6 +1560,7 @@ async function submitEmail(){
   const btn = $("em-submit");
   const username = $("em-username").value.trim(), password = $("em-password").value;
   if (!username || !password){ toast("Enter your username and password.", "error"); return; }
+  if (emailMode === "register" && password.length < 8){ toast("Use at least 8 characters for your password.", "error"); return; }
   busy(btn, true);
   try {
     const body = emailMode === "register" ? { username, password, displayName: $("em-displayname").value.trim() || undefined } : { username, password };
@@ -1605,16 +1586,16 @@ function setPhoneStage(stage){
 async function submitPhone(){
   const btn = $("ph-submit"), phone = $("ph-number").value.trim();
   if (phoneStage === "number"){
-    if (!/^\+\d{8,15}$/.test(phone)){ toast("Use E.164 format, e.g. +15551234567", "error"); return; }
+    if (!/^\+\d{8,15}$/.test(phone)){ toast("Start with + and your country code, like +15551234567.", "error"); return; }
     busy(btn, true);
-    try { const r = await api("/api/auth/twilio/start", { method:"POST", body: JSON.stringify({ phone }) }); setPhoneStage("code"); toast(r.status === "dev" ? "Dev mode: check server logs for your code." : "Code sent.", "success"); }
+    try { await api("/api/auth/phone/send", { method:"POST", body: JSON.stringify({ phone }) }); setPhoneStage("code"); toast("Code sent.", "success"); }
     catch (e){ toast(e.message || "Couldn't send the code.", "error"); }
     finally { busy(btn, false); }
   } else {
     const code = $("ph-code").value.trim();
     if (!code){ toast("Enter the verification code.", "error"); return; }
     busy(btn, true);
-    try { const user = await api("/api/auth/twilio/verify", { method:"POST", body: JSON.stringify({ phone, code }) }); afterAuth(user); }
+    try { const user = await api("/api/auth/phone/verify", { method:"POST", body: JSON.stringify({ phone, code }) }); afterAuth(user); }
     catch (e){ toast(e.message || "Invalid or expired code.", "error"); }
     finally { busy(btn, false); }
   }
@@ -1650,14 +1631,8 @@ async function startSpawn(link){
     say("Waiting for your message…");
   }
 }
-$("btn-spawn").addEventListener("click", () => startSpawn(false));
-$("acct-link-spawn").addEventListener("click", () => startSpawn(true));
+$("btn-spawn").addEventListener("click", () => { remember("btn-spawn"); startSpawn(false); });
 $("sp-back").addEventListener("click", () => { spawnRun++; show($("sp-back").dataset.to || "choose"); });
-api("/api/auth/spawn-code").then((r) => { if (r.enabled) { $("btn-spawn").hidden = false; $("acct-link-spawn").hidden = false; } }).catch(() => {});
-
-$("btn-guest").addEventListener("click", () => {
-  toast("Guest login is closed. Sign in with Discord, Google, or username.", "error");
-});
 
 let pendingUser = null;
 function openProfileStep(user, puterEmail){
@@ -1778,22 +1753,50 @@ function initialsFor(name){
   return (parts[0][0] || "") + (parts[1][0] || "");
 }
 
+async function reloadAccount(){ await renderAccount(await api("/api/auth/me")); }
 function renderConnectionList(conn){
   const el = $("acct-connections");
   if (!el) return;
-  const rows = [
-    ["Email", conn.email],
-    ["Google", conn.google],
-    ["Discord", conn.discord],
-    ["GitHub", conn.github],
-    ["Grudge ID (Puter)", conn.puter],
-    ["Phone", conn.phone],
-    ["Spawn ID", conn.spawn],
-    ["Solana wallet", conn.solana],
-  ];
-  el.innerHTML = rows.map(([label, on]) =>
-    '<div class="conn-item"><span>' + label + '</span><span class="' + (on ? "on" : "off") + '">' + (on ? "Connected" : "Not linked") + '</span></div>'
-  ).join("");
+  el.textContent = "";
+  const row = (label, detail, action, onClick, quiet) => {
+    const d = document.createElement("div"), n = document.createElement("span"); d.className = "conn-item"; n.textContent = label;
+    if (detail) { const m = document.createElement("small"); m.textContent = detail; n.append(m); }
+    d.append(n);
+    if (onClick) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = action; if (quiet) b.className = "quiet";
+      b.setAttribute("aria-label", action + " " + label);
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        try { await onClick(); } catch (e) { const m = passkeyError(e); if (m) toast(m, "error"); }
+        b.disabled = false;
+      });
+      d.append(b);
+    } else { const o = document.createElement("span"); o.className = "on"; o.textContent = action; d.append(o); }
+    el.append(d);
+  };
+  const way = (label, on, detail, connect) => { if (on) row(label, detail, "Connected"); else if (connect) row(label, "", "Connect", connect); };
+  const done = async (msg) => { toast(msg, "success"); await reloadAccount(); };
+  const keys = conn.passkeys || [];
+  for (const k of keys) row("Passkey", [k.label, k.created_at && "added " + new Date(k.created_at).toLocaleDateString()].filter(Boolean).join(", "), "Remove", async () => {
+    await api("/api/auth/passkey/" + encodeURIComponent(k.id), { method: "DELETE" }); await done("Passkey removed.");
+  }, true);
+  if (providers.passkey && canPasskey()) row(keys.length ? "Another passkey" : "Passkey", "Fingerprint, face or PIN", "Add", async () => { await passkeyAdd(); await done("Passkey added."); });
+  way("Username and password", conn.password, conn.username ? "@" + conn.username : "", null);
+  way("Google", conn.google, "", null);
+  if (!conn.google && providers.google) { const g = document.createElement("div"); g.className = "way-google"; g.style.marginBottom = "6px"; el.append(g); drawGoogle(g, true).catch(() => g.remove()); }
+  way("Puter", conn.puter, conn.puterName, async () => {
+    if (!puterReady()) throw new Error("Puter is still loading. Try again in a moment.");
+    await resolvePuterUser(true);
+    await api("/api/auth/puter-link", { method: "POST", body: JSON.stringify({ puterToken: puter.authToken }) }); await done("Puter connected.");
+  });
+  way("Discord", conn.discord, conn.discordName, providers.discord && (() => { location.href = CONFIG.apiBase + "/api/auth/discord/start?link=1"; }));
+  way("Spawn ID", conn.spawn, conn.spawnUsername && "@" + conn.spawnUsername, providers.spawn && (() => startSpawn(true)));
+  way("Telegram", conn.telegram, conn.telegramName && "@" + conn.telegramName, async () => {
+    const id_token = await telegramToken(); if (!id_token) return;
+    await api("/api/auth/telegram-link", { method: "POST", body: JSON.stringify({ id_token }) }); await done("Telegram connected.");
+  });
+  way("Phone number", conn.phone, "", null);
+  way("Solana wallet", conn.solana, conn.solanaAddress ? shortAddr(conn.solanaAddress) : "", () => openWalletModal("link"));
 }
 
 function isClaimedHandle(raw){
@@ -1827,6 +1830,7 @@ async function renderAccount(me){
   let solana = me.linkedSolana || (Array.isArray(me.linkedWallets) && me.linkedWallets[0]) || (me.walletType === "external" ? me.walletAddress : "") || me.solanaAddress || "";
   const custodial = me.custodialWallet || (me.walletType === "crossmint" ? me.walletAddress : "");
   try {
+    await providersReady;
     const conn = await api("/api/me/connections");
     renderConnectionList(conn);
     if (conn.solanaAddress) solana = conn.solanaAddress;
@@ -1880,7 +1884,6 @@ $("acct-signout").addEventListener("click", async () => {
 });
 $("acct-back").addEventListener("click", () => { location.href = "/login"; });
 if ($("acct-add-wallet")) $("acct-add-wallet").addEventListener("click", () => openWalletModal("link"));
-if ($("done-add-wallet")) $("done-add-wallet").addEventListener("click", () => openWalletModal("link"));
 if ($("done-account")) $("done-account").addEventListener("click", () => { location.href = "/account"; });
 if ($("acct-claim-save")) $("acct-claim-save").addEventListener("click", async () => {
   const btn = $("acct-claim-save");
@@ -1897,8 +1900,16 @@ if ($("acct-claim-save")) $("acct-claim-save").addEventListener("click", async (
   } finally { busy(btn, false); }
 });
 
+const DISCORD_RESULT = {
+  connected: ["Discord connected.", "success"],
+  taken: ["That Discord account already opens a different Grudge account.", "error"],
+  signin: ["Sign in again, then connect Discord.", "error"],
+  failed: ["Discord didn't finish. Try again.", "error"],
+};
 async function boot(){
   show("loading");
+  const discord = DISCORD_RESULT[qs.get("discord")];
+  if (isAccountMode && qs.has("discord")) { history.replaceState(null, "", "/account"); if (discord) setTimeout(() => toast(...discord), 400); }
   try {
     const me = await api("/api/auth/me"); const user = normalizeMe(me);
     if (isAccountMode) return renderAccount(me);
@@ -1924,7 +1935,6 @@ async function boot(){
     }
     show("choose");
     refreshPuterButton();
-    void mountTelegramLoginWidget();
   }
 }
 boot();

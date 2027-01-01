@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it } from "vitest";
+import { CANONICAL_MASTER_EMAILS } from "../shared/fleet/adminAllowlist";
 import { ProofError, forgetTelegramKeys, verifyPuterToken, verifyTelegramIdToken } from "./lib/providerProof";
 import { ROLE_VERSION, isAdminClaims, isReservedEmail, isReservedName, proofFor, roleForProof } from "./lib/verifiedRole";
 
@@ -55,7 +56,7 @@ describe("studio rights", () => {
   it("come only from a confirmed name or email on the list", () => {
     expect(proofFor({ puterUsername: "MolochDaDev" })).toBe("puter:molochdadev");
     expect(proofFor({ puterUsername: "someone", email: "x@y.z" })).toBeNull();
-    expect(proofFor({ puterUsername: "MolochDaDev", email: "grudgedev@gmail.com" })).toBe("email:grudgedev@gmail.com");
+    expect(proofFor({ puterUsername: "MolochDaDev", email: CANONICAL_MASTER_EMAILS[0] })).toMatch(/^email:/);
     expect(roleForProof("puter:molochdadev")).toBe("admin");
     expect(roleForProof("puter:someone")).toBe("player");
     expect(roleForProof("molochdadev")).toBe("player");

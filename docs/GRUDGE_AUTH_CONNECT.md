@@ -151,3 +151,12 @@ To switch it on:
 2. Set its key as `SPAWN_LOGIN_AGENT_TOKEN` on Railway. Without it the option stays hidden and the routes answer 501.
 
 The server opens that agent's messages to everyone on first use. Codes last 10 minutes, work once, and are kept in memory, so this needs a single server process (like the phone codes).
+
+## Ways to sign in
+
+The login page asks `GET /api/auth/providers` and shows only what is set up on the server. Code: `server/routes/authMethods.ts`, which lists the settings each way needs.
+
+- Every way saves the same session cookie for a year. `POST /api/auth/logout` ends it on that device.
+- On `/account`, a signed-in player can connect more ways to the same account. A sign-in that already opens another account is refused.
+- Passkeys (fingerprint, face or PIN) need no settings. Players add one after they sign in.
+- Sites on `*.grudge-studio.com` can pick up the session without a login page: `GET https://id.grudge-studio.com/api/auth/session/claim` with `credentials: "include"`.
