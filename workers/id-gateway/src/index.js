@@ -109,6 +109,9 @@ function corsHeaders(request, opts) {
     h.set("Access-Control-Allow-Origin", origin);
     h.set("Access-Control-Allow-Credentials", "true");
     h.set("Vary", "Origin");
+  } else if (pathname === "/api/passport/view") {
+    // A game pass can be read from any address. It is the only key, and no cookie is used.
+    h.set("Access-Control-Allow-Origin", "*");
   } else if (
     origin &&
     !isSensitivePath(pathname) &&

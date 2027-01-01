@@ -233,6 +233,7 @@ if (await hasTable("characters")) {
   } catch (e) {
     console.warn("[ensure-auth-schema] user_id backfill skipped:", e.message);
   }
+  await client.query(`CREATE INDEX IF NOT EXISTS uuid_cache_account_state_idx ON uuid_validation_cache (current_account_id, current_state)`).catch(() => {});
   await client.query(`CREATE INDEX IF NOT EXISTS characters_user_id_idx ON characters (user_id)`).catch(() => {});
   await client.query(`CREATE INDEX IF NOT EXISTS characters_user_id_era_idx ON characters (user_id, game_era)`).catch(() => {});
 } else {

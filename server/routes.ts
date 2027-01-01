@@ -210,6 +210,8 @@ function requireAuth(req: Request, res: Response, next: NextFunction): void {
  * Middleware, after requireAuth: item records belong to the signed-in player's account.
  * Any account id sent by the browser is replaced, and a hero must be the player's own.
  */
+const itemQueue = new Map<string, Promise<void>>();
+
 async function useOwnAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = authenticatedUserId(req);
@@ -221,7 +223,7 @@ async function useOwnAccount(req: Request, res: Response, next: NextFunction): P
     const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
     if (body.characterId) {
       const hero = await storage.getCharacter(String(body.characterId));
-      if (!hero || hero.userId !== userId) {
+      if (!hero || (hero.userId !== userId && !ownedByAccount(hero.accountId, account.id))) {
         res.status(403).json({ error: "Character does not belong to your account" });
         return;
       }
@@ -230,6 +232,19 @@ async function useOwnAccount(req: Request, res: Response, next: NextFunction): P
     body.fromAccountId = account.id;
     req.body = body;
     (req as any).accountId = account.id;
+    if (req.method !== "GET") {
+      // One item change at a time for each account, so the same item can't be used twice at once.
+      const before = itemQueue.get(account.id) ?? Promise.resolve();
+      let release = () => {};
+      const mine = new Promise<void>((r) => { release = r; });
+      const tail = before.then(() => mine);
+      itemQueue.set(account.id, tail);
+      res.once("close", () => {
+        release();
+        if (itemQueue.get(account.id) === tail) itemQueue.delete(account.id);
+      });
+      await before;
+    }
     next();
   } catch (error) {
     next(error);
@@ -7684,7 +7699,7 @@ Also suggest metadata values in this exact JSON format:
   const uuidService = new UUIDService(storage);
 
   // POST /api/island/resolve-drops — Stamp Grudge UUIDs on rolled loot drops
-  app.post("/api/island/resolve-drops", requireAuthFailClosed, async (req: any, res) => {
+  app.post("/api/island/resolve-drops", requireAuthFailClosed, useOwnAccount, async (req: any, res) => {
     try {
       const userId = authenticatedUserId(req);
       if (!userId) {
@@ -7770,7 +7785,7 @@ Also suggest metadata values in this exact JSON format:
   });
 
   // POST /api/rewards/grant — Grant UUID-stamped items as rewards
-  app.post("/api/rewards/grant", requireAuth, useOwnAccount, async (req: any, res) => {
+  app.post("/api/rewards/grant", requireAdmin, requireAuth, useOwnAccount, async (req: any, res) => {
     try {
       const accountId = req.accountId || req.body.accountId;
       if (!accountId) return res.status(401).json({ error: "accountId required" });

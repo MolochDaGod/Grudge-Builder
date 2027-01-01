@@ -36,7 +36,9 @@ const hero = await (await fetch("https://id.grudge-studio.com/api/passport/view"
 })).json();
 ```
 
-A pass lasts 15 minutes, names one game, can be tied to one hero, and only looks. It is signed with its own key, so it can't be used to log in.
+Servers can also send JSON, `{ "pass": "…", "game": "@racalvin/grudge-warlords" }`. With `game`, passes made for another game are refused.
+
+With `equipment` but not `characters`, heroes come back as an id and their gear only. A pass lasts 15 minutes, names one game, can be tied to one hero, and only looks. It is signed with its own key, so it can't be used to log in.
 
 ## What comes back
 
@@ -51,7 +53,7 @@ A pass lasts 15 minutes, names one game, can be tied to one hero, and only looks
 }
 ```
 
-Slots always use the same names: `head shoulders chest hands legs feet back mainHand offHand ring ring2 neck relic`. Each game maps `kind`, `tier` and `slot` to its own models and numbers.
+Slots always use the same names: `head shoulders chest hands waist legs feet back mainHand offHand spareWeapon ring ring2 neck relic`. Each game maps `kind`, `tier` and `slot` to its own models and numbers.
 
 ## Rules for games
 
