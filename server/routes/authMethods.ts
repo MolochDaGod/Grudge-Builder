@@ -21,7 +21,7 @@ import {
 } from "@simplewebauthn/server";
 import { pool } from "../db";
 import { ProofError, verifyTelegramIdToken } from "../lib/providerProof";
-import { proofFor, type SessionClaims } from "../lib/verifiedRole";
+import { isConfirmedSession, proofFor, type SessionClaims } from "../lib/verifiedRole";
 import { LinkConflict, linkTelegramToUser, resolveGoogleIdentity, stampGoogleLink } from "../lib/identityLink";
 
 type Helpers = {
@@ -105,6 +105,22 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
     return res.status(500).json({ success: false, error: "That didn't work. Try again." });
   };
 
+  /**
+   * Whoever adds a way to sign in. It has to be a session that began with a confirmed sign-in: otherwise an old session in
+   * the wrong hands could be turned into a lasting key to the account.
+   */
+  const owner = (req: Request) => {
+    const me = h.session(req);
+    if (!me) throw new ProofError("Sign in first.");
+    if (!isConfirmedSession(me.claims)) throw new ProofError("Sign out and sign in once more, then connect it.");
+    return me;
+  };
+  /** Only our own pages can send JSON here (CORS), so a form on another site can't sign someone in as somebody else. */
+  const limit = (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === "POST" && !req.is("application/json")) return res.status(415).json({ success: false, error: "Send JSON." });
+    h.limit(req, res, next);
+  };
+
   app.get("/api/auth/providers", (_req, res) => {
     const env = process.env;
     res.setHeader("Cache-Control", "no-store");
@@ -127,7 +143,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
   });
 
   // ── Google ───────────────────────────────────────────────────────
-  app.post("/api/auth/google", h.limit, async (req, res) => {
+  app.post("/api/auth/google", limit, async (req, res) => {
     try {
       const audience = process.env.GOOGLE_CLIENT_ID?.trim();
       if (!audience) throw new ProofError("Google sign-in isn't set up here yet.", 501);
@@ -137,8 +153,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
       if (!who?.sub) throw new ProofError("Google didn't confirm this sign-in. Try again.");
       const google = { id: who.sub, name: who.name || null, email: who.email_verified && who.email ? who.email.toLowerCase() : null };
       if (req.body?.link === true) {
-        const me = h.session(req);
-        if (!me) throw new ProofError("Sign in first.");
+        const me = owner(req);
         await stampGoogleLink(me.userId, google);
         return res.json({ success: true, linked: true });
       }
@@ -150,14 +165,13 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
   });
 
   // ── Passkeys ─────────────────────────────────────────────────────
-  app.post("/api/auth/passkey/options", h.limit, async (req, res) => {
+  app.post("/api/auth/passkey/options", limit, async (req, res) => {
     try {
       if (req.body?.add !== true) {
         const options = await generateAuthenticationOptions({ rpID: RP_ID(), userVerification: "required" });
         return res.json({ success: true, step: openStep(options.challenge, null), options });
       }
-      const me = h.session(req);
-      if (!me) throw new ProofError("Sign in first.");
+      const me = owner(req);
       const [user] = await sql(`SELECT username, display_name, grudge_id FROM users WHERE id = $1`, [me.userId]);
       if (!user) throw new ProofError("Sign in first.");
       const mine = await listPasskeys(me.userId);
@@ -179,10 +193,9 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
     }
   });
 
-  app.post("/api/auth/passkey/add", h.limit, async (req, res) => {
+  app.post("/api/auth/passkey/add", limit, async (req, res) => {
     try {
-      const me = h.session(req);
-      if (!me) throw new ProofError("Sign in first.");
+      const me = owner(req);
       const expectedChallenge = takeStep(req.body?.step, me.userId);
       const result = await verifyRegistrationResponse({
         response: req.body?.response,
@@ -217,7 +230,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
     }
   });
 
-  app.post("/api/auth/passkey/login", h.limit, async (req, res) => {
+  app.post("/api/auth/passkey/login", limit, async (req, res) => {
     try {
       const expectedChallenge = takeStep(req.body?.step, null);
       const id = typeof req.body?.response?.id === "string" ? req.body.response.id : "";
@@ -239,7 +252,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
     }
   });
 
-  app.delete("/api/auth/passkey/:id", h.limit, async (req, res) => {
+  app.delete("/api/auth/passkey/:id", limit, async (req, res) => {
     try {
       const me = h.session(req);
       if (!me) throw new ProofError("Sign in first.");
@@ -252,10 +265,9 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
   });
 
   // ── Telegram on an existing account ──────────────────────────────
-  app.post("/api/auth/telegram-link", h.limit, async (req, res) => {
+  app.post("/api/auth/telegram-link", limit, async (req, res) => {
     try {
-      const me = h.session(req);
-      if (!me) throw new ProofError("Sign in first.");
+      const me = owner(req);
       await linkTelegramToUser(me.userId, await verifyTelegramIdToken(req.body?.id_token));
       res.json({ success: true, linked: true });
     } catch (e) {

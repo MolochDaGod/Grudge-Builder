@@ -581,7 +581,9 @@ async function findUserByGoogleId(googleId: string): Promise<IdentityUser | null
 /** `email` must be one Google itself confirmed. */
 export async function stampGoogleLink(userId: string, google: { id: string; email?: string | null }): Promise<void> {
   const owner = await findUserByGoogleId(google.id);
-  if (owner && owner.id !== userId) throw new LinkConflict("This Google account already opens a different Grudge account.");
+  // The same rule that sign-in uses: a known Google id, else a confirmed email.
+  const opens = owner || (google.email ? await findUserByEmail(google.email) : null);
+  if (opens && opens.id !== userId) throw new LinkConflict("This Google account already opens a different Grudge account.");
   await q(
     `UPDATE users SET
        google_id = $2,
@@ -637,10 +639,16 @@ export async function linkTelegramToUser(userId: string, tg: { id: string; usern
   if (!saved.length) throw new LinkConflict("This Telegram account already opens a different Grudge account.");
 }
 
+/** Remembers that this account really has a password its owner knows. */
+export async function markHasPassword(userId: string): Promise<void> {
+  await q(`UPDATE users SET has_password = true WHERE id = $1 AND has_password IS NOT TRUE`, [userId]);
+}
+
 /** Every way this person can sign in, from the columns that sign-in itself uses. */
 export async function readConnections(userId: string) {
   const [u] = await q(
-    `SELECT username, email, email_verified_at, discord_id, discord_username, puter_user_id, puter_username, google_id FROM users WHERE id = $1`,
+    `SELECT username, email, email_verified_at, discord_id, discord_username, puter_user_id, puter_username, google_id,
+            has_password, auth_method FROM users WHERE id = $1`,
     [userId],
   );
   const [tg] = await q(
@@ -650,7 +658,8 @@ export async function readConnections(userId: string) {
   const name = String(u?.username || "");
   const is = (prefix: string) => name.startsWith(`${prefix}:`);
   return {
-    password: !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):|^(guest|puter)_/i.test(name),
+    // People who came in another way can pick a username without ever setting a password.
+    password: u?.has_password === true || (!u?.auth_method && !!name && !/^(puter|wallet|discord|phone|google|github|spawn|telegram):|^(guest|puter)_/i.test(name)),
     emailConfirmed: !!u?.email_verified_at,
     google: !!u?.google_id || is("google"),
     discord: !!u?.discord_id || is("discord"),

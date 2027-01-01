@@ -56,6 +56,8 @@ import {
   setTypedEmail,
   findUserByPuterId,
   findUserByDiscordId,
+  findUserByEmail,
+  markHasPassword,
   stampDiscordLink,
   listLinkedProviders,
   asSchemaUser,
@@ -1865,6 +1867,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(401).json({ success: false, error: "Invalid username or password" });
       }
 
+      await markHasPassword(user.id);
       const account = await ensureAccount(user.id);
       const response = await buildAuthResponse(user, account, { session: freshSession() });
       setSessionCookie(res, response.token);
@@ -1958,6 +1961,7 @@ export function registerAuthRoutes(app: Express) {
       }
       
       await storage.updateAccount(account.id, accountUpdates);
+      await markHasPassword(user.id);
       markProfileComplete(user.id);
       
       const fresh = await storage.getAccount(account.id);
@@ -2086,6 +2090,7 @@ export function registerAuthRoutes(app: Express) {
     // request can come back as theirs. It is not a session and holds no `userId`.
     const linkTo = req.query.link === "1" ? trySessionUserId(req) : null;
     if (req.query.link === "1" && !linkTo) return res.redirect("/login");
+    if (linkTo && !isConfirmedSession(readSession(req))) return res.redirect("/account?discord=signin");
     const state = linkTo ? jwt.sign({ type: "discord-link", linkTo }, JWT_SECRET, { expiresIn: "10m" }) : returnUrl;
     const params = new URLSearchParams({
       client_id: clientId,
@@ -2144,9 +2149,10 @@ export function registerAuthRoutes(app: Express) {
       try {
         const who = await fetchDiscordUser(code);
         if (!who) return back("failed");
-        const owner = await findUserByDiscordId(who.id);
+        const email = who.verified === true ? who.email : null;
+        const owner = (await findUserByDiscordId(who.id)) || (email ? await findUserByEmail(email) : null);
         if (owner && owner.id !== linkTo) return back("taken");
-        await stampDiscordLink(linkTo, { id: who.id, username: who.global_name || who.username || null, email: who.verified === true ? who.email : null });
+        await stampDiscordLink(linkTo, { id: who.id, username: who.global_name || who.username || null, email });
         return back("connected");
       } catch (e: unknown) {
         console.error("[Auth/Discord-link]", e instanceof Error ? e.message : "failed");
