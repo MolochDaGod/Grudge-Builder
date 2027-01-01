@@ -29,7 +29,7 @@ All auth flows through **id.grudge-studio.com** (Grudge ID service). Every user 
 | POST | `/api/auth/register` | Create new account |
 | POST | `/api/auth/puter` | Puter SDK auth (Google, guest) |
 | GET | `/api/auth/itch/start` | Begin itch.io sign-in |
-| POST | `/api/auth/wallet`, `/api/auth/phantom/*` | Retired: answers 410. Grudge ID has no wallet sign-in |
+| POST | `/api/auth/phantom/nonce`, `/api/auth/phantom/verify` | Optional Solana wallet sign-in, or connect a wallet when signed in |
 | POST | `/api/auth/verify` | Validate session token |
 | GET | `/api/auth/discord/start` | Begin Discord OAuth |
 | GET | `/api/auth/google/start` | Begin Google OAuth |

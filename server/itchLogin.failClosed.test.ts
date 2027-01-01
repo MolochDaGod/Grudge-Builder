@@ -29,7 +29,7 @@ describe("itch.io sign-in", () => {
   it("refuses a used or wrong code, and an answer without a player", async () => {
     await expect(verifyItchCode(ask, itch([400, { error: "invalid_grant" }]))).rejects.toMatchObject({ status: 401 });
     await expect(verifyItchCode(ask, itch([200, {}]))).rejects.toBeInstanceOf(ProofError);
-    for (const user of [undefined, {}, { id: "x1", username: "a" }, { id: 5 }]) {
+    for (const user of [undefined, {}, { id: "x1", username: "a" }, { id: 5 }, { id: 5, username: " " }]) {
       await expect(verifyItchCode(ask, itch([200, { access_token: "tok" }], [200, { user }]))).rejects.toBeInstanceOf(ProofError);
     }
     for (const code of [undefined, "", ["a"], "c".repeat(3000)]) await expect(verifyItchCode({ ...ask, code }, itch([200, {}]))).rejects.toBeInstanceOf(ProofError);
@@ -42,12 +42,23 @@ describe("itch.io sign-in", () => {
 describe("Grudge ID needs no wallet", () => {
   const root = path.resolve(__dirname, "..");
   const read = (f: string) => fs.readFileSync(path.join(root, f), "utf8");
-  it("shows no wallet or crypto on any login page", () => {
-    for (const f of ["server/templates", "public", "client/public"].flatMap((d) => [`${d}/auth-page.html`, `${d}/grudge-auth-modal.js`])) {
-      // Left: the name of the separate wallet app, and old account names that start with "wallet:".
-      const left = read(f).replace('wallet: "Wallet",', "").replaceAll("wallet:|", "");
-      expect(left.match(/wallet|solana|phantom|solflare|crossmint|siws|web3|gbux/gi), f).toBeNull();
+  it("offers a wallet only under More ways, after the other ways", () => {
+    for (const d of ["server/templates", "public", "client/public"]) {
+      const page = read(`${d}/auth-page.html`);
+      const main = page.slice(page.indexOf('id="ways"'), page.indexOf('id="more-panel"'));
+      expect(main, d).not.toMatch(/wallet|solana|phantom/i);
+      expect(page.indexOf('id="btn-phantom"'), d).toBeGreaterThan(page.indexOf('id="more-panel"'));
+      expect(page, d).not.toMatch(/crossmint|gbux/i);
+      expect(read(`${d}/grudge-auth-modal.js`).replace('wallet: "Wallet",', "").replaceAll("wallet:|", ""), d).not.toMatch(/wallet|solana|phantom/i);
     }
+  });
+  it("opens a wallet account only with a signed message", () => {
+    const t = read("server/routes/auth.ts");
+    const verify = t.slice(t.indexOf('app.post("/api/auth/phantom/verify"'), t.indexOf('app.post("/api/auth/wallet"'));
+    expect(verify.indexOf("consumeSiwsChallenge(")).toBeGreaterThan(0);
+    expect(verify.indexOf("consumeSiwsChallenge(")).toBeLessThan(verify.indexOf("findAccountIdByWalletAddress("));
+    const old = t.slice(t.indexOf('app.post("/api/auth/wallet"'));
+    expect(old.slice(0, old.indexOf("\n  });"))).not.toMatch(/setSessionCookie|buildAuthResponse/);
   });
   it("makes an account without asking a crypto service", () => {
     const t = read("server/storage.ts");

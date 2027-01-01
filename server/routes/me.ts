@@ -9,7 +9,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { verifyGrudgeJwt } from "../lib/grudgeJwt";
 import { storage } from "../storage";
-import { getWalletOverview } from "../services/walletAccess";
+import { getWalletOverview, listLinkedWallets } from "../services/walletAccess";
 import type { AccountInventoryItem } from "@shared/schema";
 
 /** Prefer SESSION_SECRET (auth.ts) then JWT_SECRET / GRUDGE_JWT_SECRET — use first non-empty candidate only. */
@@ -66,7 +66,7 @@ function detectProviders(username: string): string[] {
   else if (username.startsWith("google:")) providers.push("google");
   else if (username.startsWith("spawn:")) providers.push("spawn");
   else if (username.startsWith("itch:")) providers.push("itch");
-  else if (username.startsWith("wallet:")) return providers;
+  else if (username.startsWith("wallet:")) providers.push("solana");
   else providers.push("email");
   return providers;
 }
@@ -235,13 +235,14 @@ export function registerMeRoutes(app: Express): void {
         puter: "Puter",
         spawn: "Spawn ID",
         itch: "itch.io",
+        solana: "Solana wallet",
         discord: "Discord",
         phone: "Phone",
         email: "Email / password",
         google: "Google",
       };
 
-      const all: Array<"discord" | "google" | "phone" | "spawn" | "itch" | "puter" | "email"> = [
+      const all: Array<"discord" | "google" | "phone" | "spawn" | "itch" | "puter" | "email" | "solana"> = [
         "discord",
         "google",
         "phone",
@@ -249,6 +250,7 @@ export function registerMeRoutes(app: Express): void {
         "itch",
         "puter",
         "email",
+        "solana",
       ];
 
       res.json(
@@ -259,7 +261,9 @@ export function registerMeRoutes(app: Express): void {
           detail:
             provider === "email" && user.email
               ? user.email
-              : null,
+              : provider === "solana" && linked.has("solana")
+                ? user.username.replace(/^wallet:/, "")
+                : null,
         })),
       );
     } catch (e) {
@@ -277,6 +281,12 @@ export function registerMeRoutes(app: Express): void {
         return;
       }
       const account = await storage.getOrCreateAccountForUser(userId);
+      // Only wallets the player proved by signing. The play wallet an NFT makes is not a way to sign in.
+      const wallets = await listLinkedWallets(account.id);
+      const solanaAddress =
+        wallets.find((w) => w.isPrimary)?.walletAddress ||
+        wallets[0]?.walletAddress ||
+        (user.username.startsWith("wallet:") ? user.username.slice("wallet:".length) : null);
       const spawnLink = await readSpawnLink(userId);
       const usernameClaimed = !/^(puter:|wallet:|discord:|phone:|google:|github:|spawn:|telegram:|itch:|guest_)/i.test(
         user.username,
@@ -287,6 +297,8 @@ export function registerMeRoutes(app: Express): void {
         passkeys: await listPasskeys(userId).catch(() => []),
         spawn: !!spawnLink?.spawnUserId,
         spawnUsername: spawnLink?.spawnUsername || null,
+        solana: !!solanaAddress,
+        solanaAddress,
         username: usernameClaimed ? user.username : null,
         displayName: account.displayName || null,
         grudgeId: user.grudgeId || account.grudgeId || null,

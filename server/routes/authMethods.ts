@@ -134,6 +134,7 @@ export function registerAuthMethods(app: Express, h: Helpers): void {
       phone: !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER),
       spawn: !!env.SPAWN_LOGIN_AGENT_TOKEN?.trim(),
       itch: !!env.ITCH_CLIENT_ID?.trim(),
+      wallet: true,
     });
   });
 

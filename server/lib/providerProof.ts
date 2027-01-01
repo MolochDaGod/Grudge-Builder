@@ -85,7 +85,7 @@ export async function verifyItchCode(
   if (typeof token?.access_token !== "string") throw new ProofError("itch.io didn't confirm this sign-in. Try again.");
   const who = (await ask("https://api.itch.io/profile", { headers: { Authorization: `Bearer ${token.access_token}` } }))?.user;
   const id = String(who?.id ?? "");
-  if (!/^\d+$/.test(id) || typeof who.username !== "string") throw new ProofError("itch.io didn't say who this is. Try again.");
+  if (!/^\d+$/.test(id) || typeof who.username !== "string" || !who.username.trim()) throw new ProofError("itch.io didn't say who this is. Try again.");
   return { id, username: who.username, name: typeof who.display_name === "string" ? who.display_name : null };
 }
 

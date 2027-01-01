@@ -77,7 +77,17 @@ import {
   verifyTelegramLoginWidget,
   telegramBotUsername,
 } from "../lib/telegramLoginWidget";
-import { listLinkedWallets } from "../services/walletAccess";
+import {
+  createLinkChallenge,
+  createLoginChallenge,
+  originFromRequest,
+  consumeSiwsChallenge,
+  confirmLinkedWallet,
+  persistLinkedWallet,
+  findAccountIdByWalletAddress,
+  listLinkedWallets,
+} from "../services/walletAccess";
+import type { LinkedWalletProvider } from "@shared/schema";
 import {
   isStudioOrigin,
   validateReturnUrl,
@@ -312,6 +322,7 @@ function detectProviders(username: string, identity?: IdentityUser | null): stri
   else if (username.startsWith("spawn:")) providers.push("spawn");
   else if (username.startsWith("google:")) providers.push("google");
   else if (username.startsWith("itch:")) providers.push("itch");
+  else if (username.startsWith("wallet:")) providers.push("phantom");
   else providers.push("grudge");
   return providers;
 }
@@ -548,6 +559,12 @@ async function findUserForPasswordLogin(identifier: string) {
     }
   }
   return null;
+}
+
+function normalizeWalletProvider(raw: unknown): LinkedWalletProvider {
+  const p = String(raw || "").toLowerCase();
+  if (p === "phantom" || p === "solflare" || p === "backpack") return p;
+  return "other";
 }
 
 function resolveReturnUrl(req: Request): string {
@@ -1626,11 +1643,143 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  // Grudge ID has no wallet sign-in and needs no wallet. Old pages that still ask get a clear answer.
-  app.post(["/api/auth/wallet", "/api/auth/phantom/nonce", "/api/auth/phantom/verify"], authRateLimit, (_req: Request, res: Response) => {
-    res.status(410).json({
+  /**
+   * POST /api/auth/phantom/nonce
+   * SIWS challenge for Solana login or (when already signed in) wallet link.
+   */
+  app.post("/api/auth/phantom/nonce", authRateLimit, async (req: Request, res: Response) => {
+    try {
+      const walletAddress = String(req.body?.address || req.body?.walletAddress || "").trim();
+      if (!walletAddress) {
+        return res.status(400).json({ success: false, error: "address required" });
+      }
+      const sessionUserId = trySessionUserId(req);
+      if (sessionUserId) {
+        const account = await ensureAccount(sessionUserId);
+        const challenge = createLinkChallenge(account.id, walletAddress, originFromRequest(req));
+        return res.json({
+          success: true,
+          purpose: "link",
+          message: challenge.message,
+          nonce: challenge.nonce,
+          walletAddress: challenge.walletAddress,
+          siws: challenge.siws,
+        });
+      }
+      const challenge = createLoginChallenge(walletAddress, originFromRequest(req));
+      res.json({
+        success: true,
+        purpose: "login",
+        message: challenge.message,
+        nonce: challenge.nonce,
+        walletAddress: challenge.walletAddress,
+        siws: challenge.siws,
+      });
+    } catch (e: any) {
+      res.status(400).json({ success: false, error: e.message || "Could not start wallet challenge" });
+    }
+  });
+
+  /**
+   * POST /api/auth/phantom/verify
+   * Verify SIWS signature. Logged-in session → link wallet to this Grudge ID.
+   * Otherwise sign in to the account that already owns the wallet, or create one.
+   */
+  app.post("/api/auth/phantom/verify", authRateLimit, async (req: Request, res: Response) => {
+    try {
+      const walletAddress = String(req.body?.address || req.body?.walletAddress || "").trim();
+      const message = String(req.body?.message || req.body?.signedMessage || "");
+      const signature = String(req.body?.signature || "");
+      const provider = normalizeWalletProvider(req.body?.provider);
+      if (!walletAddress || !message || !signature) {
+        return res.status(400).json({
+          success: false,
+          error: "address, message, and signature required",
+        });
+      }
+
+      const sessionUserId = trySessionUserId(req);
+      if (sessionUserId) {
+        const account = await ensureAccount(sessionUserId);
+        const result = await confirmLinkedWallet(
+          account.id,
+          walletAddress,
+          message,
+          signature,
+          provider,
+          provider,
+        );
+        const [user] = await db.select().from(users).where(eq(users.id, sessionUserId)).limit(1);
+        const fresh = await storage.getAccount(account.id);
+        const response = await buildAuthResponse(user!, fresh ?? null, { session: readSession(req) });
+        setSessionCookie(res, response.token);
+        return res.json({
+          ...response,
+          linked: true,
+          walletAddress,
+          setPrimary: result.setPrimary,
+        });
+      }
+
+      consumeSiwsChallenge({
+        purpose: "login",
+        walletAddress,
+        message,
+        signature,
+      });
+
+      const linkedAccountId = await findAccountIdByWalletAddress(walletAddress);
+      let user =
+        linkedAccountId
+          ? await (async () => {
+              const acct = await storage.getAccount(linkedAccountId);
+              if (!acct?.userId) return null;
+              const [u] = await db.select().from(users).where(eq(users.id, acct.userId)).limit(1);
+              return u || null;
+            })()
+          : null;
+
+      const walletKey = `wallet:${walletAddress}`;
+      if (!user) {
+        const [byKey] = await db.select().from(users).where(eq(users.username, walletKey)).limit(1);
+        user = byKey || null;
+      }
+
+      if (!user) {
+        const grudgeId = generateGrudgeId();
+        const dummyPw = await hashPassword(crypto.randomBytes(32).toString("hex"));
+        const [created] = await db
+          .insert(users)
+          .values({ username: walletKey, password: dummyPw, grudgeId })
+          .onConflictDoNothing()
+          .returning();
+        user =
+          created ||
+          (await db.select().from(users).where(eq(users.username, walletKey)).limit(1))[0];
+      }
+
+      if (!user) {
+        return res.status(500).json({ success: false, error: "Failed to resolve wallet account" });
+      }
+
+      const account = await ensureAccount(user.id);
+      await persistLinkedWallet(account.id, walletAddress, provider, provider);
+
+      const fresh = await storage.getAccount(account.id);
+      const response = await buildAuthResponse(user, fresh ?? null, { session: freshSession() });
+      setSessionCookie(res, response.token);
+      res.json(response);
+    } catch (e: any) {
+      console.error("[Auth/PhantomVerify]", e);
+      res.status(400).json({ success: false, error: e.message || "Wallet verify failed" });
+    }
+  });
+
+  /** An address alone proves nothing, so this old route only says where to sign. */
+  app.post("/api/auth/wallet", authRateLimit, (_req: Request, res: Response) => {
+    res.status(400).json({
       success: false,
-      error: "Wallet sign-in is gone. Sign in with Grudge ID, Google, Discord, Spawn ID, Puter or itch.io.",
+      error: "Sign a message to prove the wallet is yours: /api/auth/phantom/nonce, then /api/auth/phantom/verify.",
       login: "https://id.grudge-studio.com/login",
     });
   });
@@ -2612,7 +2761,7 @@ export function registerAuthRoutes(app: Express) {
   });
 
   console.log(
-    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify}`,
-    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify,referral/claim,referral/me}`,
+    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,phantom/nonce,phantom/verify,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify}`,
+    `[Auth] Routes registered (session=${JWT_EXPIRES}, launch=${LAUNCH_TTL}): /api/auth/{page,puter,puter-sso,guest,complete-profile,popup-token,refresh,session/exchange,grudge-bridge,phantom/nonce,phantom/verify,login,register,verify,me,puter-link,discord/callback,google/start,phone/send,phone/verify,referral/claim,referral/me}`,
   );
 }

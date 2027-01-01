@@ -726,6 +726,7 @@ export function listLinkedProviders(user: IdentityUser): string[] {
   if (user.google_id || user.username?.startsWith("google:")) p.add("google");
   if (user.itch_id || user.username?.startsWith("itch:")) p.add("itch");
   if (user.username?.startsWith("phone:")) p.add("phone");
+  if (user.username?.startsWith("wallet:")) p.add("phantom");
   if (user.email) p.add("email");
   if (p.size === 0) p.add("grudge");
   return [...p];

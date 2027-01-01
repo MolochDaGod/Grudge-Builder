@@ -7,7 +7,7 @@
 ## One diagram
 
 ```
-Grudge ID (password or passkey) / Google / Discord / Spawn ID / Puter / itch.io  →  LINK only. No wallet, ever.
+Grudge ID (password or passkey) / Google / Discord / Spawn ID / Puter / itch.io  →  LINK only. A Solana wallet is optional, never needed.
               ↓
         grudge_id (users)  ← JWT from id.grudge-studio.com
               ↓

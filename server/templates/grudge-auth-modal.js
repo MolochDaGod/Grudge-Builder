@@ -54,7 +54,7 @@
           /* Primary Auth — 2×2 grid: the 4 ways to connect */
           '<div class="grudge-social-grid grudge-social-grid-2x2">' +
             '<button class="grudge-social-btn google" onclick="window._grudgeAuth.doGoogle()">' + ICONS.google + ' Google</button>' +
-            '<button class="grudge-social-btn" onclick="window._grudgeAuth.doMore()">' + ICONS.shield + ' Spawn, itch.io</button>' +
+            '<button class="grudge-social-btn" onclick="window._grudgeAuth.doMore()">' + ICONS.shield + ' More ways</button>' +
             '<button class="grudge-social-btn discord" onclick="window._grudgeAuth.doDiscord()">' + ICONS.discord + ' Discord</button>' +
             '<button class="grudge-social-btn guest-primary" onclick="window._grudgeAuth.doGuest()">' + ICONS.guest + ' Guest</button>' +
           '</div>' +
