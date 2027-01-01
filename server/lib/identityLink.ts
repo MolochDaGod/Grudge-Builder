@@ -83,6 +83,12 @@ async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   return res.rows as T[];
 }
 
+/** What others may see of a login that has no chosen name yet: "discord:123" shows 123, and a phone login shows nothing of itself. */
+export function publicName(username: string): string {
+  if (/^phone:/i.test(username)) return "Player";
+  return username.includes(":") ? username.split(":").slice(1).join(":") : username;
+}
+
 /** Full user row including production link columns. */
 export async function fetchIdentityUserById(id: string): Promise<IdentityUser | null> {
   // Every column: mapRow takes what it knows, so a newer way to sign in can't break the older ones.
@@ -692,10 +698,7 @@ const readyForPhones = () =>
   }));
 
 async function findUserByPhone(phone: string): Promise<IdentityUser | null> {
-  const rows = await q(`SELECT ${IDENTITY_COLUMNS} FROM users WHERE phone_number = $1 OR username = $2 ORDER BY (phone_number = $1) DESC NULLS LAST LIMIT 1`, [
-    phone,
-    `phone:${phone}`,
-  ]);
+  const rows = await q(`SELECT ${IDENTITY_COLUMNS} FROM users WHERE phone_number = $1`, [phone]);
   return rows[0] ? mapRow(rows[0]) : null;
 }
 
@@ -710,19 +713,21 @@ export async function stampPhoneLink(userId: string, phone: string): Promise<voi
   });
 }
 
-/** Known number, else a new account. */
+/** Known number, else a new account. The number is never part of the username, because usernames can be seen by others. */
 export async function resolvePhoneIdentity(phone: string): Promise<{ user: IdentityUser; isNew: boolean }> {
   await readyForPhones();
   let user = await findUserByPhone(phone);
   const isNew = !user;
   if (!user) {
-    const password = await hashPassword(crypto.randomBytes(32).toString("hex"));
-    await db.insert(users).values({ username: `phone:${phone}`, password, grudgeId: generateGrudgeId() }).onConflictDoNothing();
-    await markMadeBy("phone", `phone:${phone}`);
+    await q(
+      `INSERT INTO users (username, password, grudge_id, phone_number, auth_method) VALUES ($1, $2, $3, $4, 'phone')
+       ON CONFLICT (phone_number) WHERE phone_number IS NOT NULL DO NOTHING`,
+      [`phone:${crypto.randomUUID()}`, await hashPassword(crypto.randomBytes(32).toString("hex")), generateGrudgeId(), phone],
+    );
     user = await findUserByPhone(phone);
     if (!user) throw new Error("Failed to create phone-linked Grudge account");
   }
-  await stampPhoneLink(user.id, phone);
+  await q(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
   return { user, isNew };
 }
 
@@ -755,9 +760,9 @@ export async function readConnections(userId: string) {
     puterName: (u?.puter_username as string) || null,
     telegram: !!tg || is("telegram"),
     telegramName: (tg?.telegram_username as string) || null,
-    phone: !!u?.phone_number || is("phone"),
+    phone: !!u?.phone_number,
     /** The last digits only: enough to recognise it. */
-    phoneEnd: String(u?.phone_number || (is("phone") ? name : "")).slice(-4) || null,
+    phoneEnd: String(u?.phone_number || "").slice(-4) || null,
     itch: !!u?.itch_id || is("itch"),
     itchName: (u?.itch_username as string) || null,
   };

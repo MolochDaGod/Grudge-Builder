@@ -1591,26 +1591,28 @@ function setPhoneStage(stage){
   $("ph-sub").textContent = code ? ("Enter the code sent to " + $("ph-number").value.trim()) : "We'll text you a code.";
   $("ph-submit").querySelector(".lead").textContent = code ? "Verify" : "Send code";
 }
+/* Back and "Send a new code" wait too, or they would change the form under a running request. */
+const phoneBusy = (on) => { busy($("ph-submit"), on); $("ph-back").disabled = $("ph-again").disabled = on; };
 const phoneTyped = () => $("ph-number").value.replace(/[^\d+]/g, "").replace(/^00/, "+");
 async function sendPhone(){
-  const btn = $("ph-submit"), phone = phoneTyped();
+  const phone = phoneTyped();
   if (!/^\+[1-9]\d{7,14}$/.test(phone)){ toast("Start with + and your country code, like +1 555 123 4567.", "error"); return; }
-  busy(btn, true); $("ph-again").disabled = true; let sent = false;
+  phoneBusy(true); let sent = false;
   try { await api("/api/auth/phone/send", { method:"POST", body: JSON.stringify({ phone }) }); sent = true; }
   catch (e){ toast(e.message || "Couldn't send the code.", "error"); }
-  finally { busy(btn, false); $("ph-again").disabled = false; }
+  finally { phoneBusy(false); }
   if (sent){ setPhoneStage("code"); toast("Code sent.", "success"); } // after busy, which puts the button's old words back
   $(phoneStage === "code" ? "ph-code" : "ph-number").focus();
 }
 async function submitPhone(){
   if (phoneStage === "number") return sendPhone();
-  const btn = $("ph-submit"), phone = phoneTyped();
+  const phone = phoneTyped();
   const code = $("ph-code").value.trim();
   if (!code){ toast("Enter the code from the text.", "error"); return; }
-  busy(btn, true);
+  phoneBusy(true);
   try { const user = await api("/api/auth/phone/verify", { method:"POST", body: JSON.stringify({ phone, code, link: phoneLink || undefined }) }); $("ph-code").value = ""; if (phoneLink){ await reloadAccount(); show("account"); toast("Phone connected.", "success"); } else afterAuth(user); }
   catch (e){ toast(e.message || "That code didn't work. Ask for a new one.", "error"); }
-  finally { busy(btn, false); }
+  finally { phoneBusy(false); }
 }
 $("ph-submit").addEventListener("click", submitPhone);
 $("ph-number").addEventListener("keydown", (e) => { if (e.key === "Enter") submitPhone(); });
