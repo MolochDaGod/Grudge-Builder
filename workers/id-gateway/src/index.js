@@ -1,20 +1,12 @@
 /**
- * grudge-id-gateway — uniform auth hub for id.grudge-studio.com
+ * grudge-id-gateway: the front door of id.grudge-studio.com.
  *
- * Problem (2026-07): DNS/origin for id pointed at the-engine Railway, which only
- * implements a subset of auth (guest/login) and 404s puter, verify, grudge-bridge,
- * sso-check — while grudge-api-production has the full surface.
- *
- * Fix: edge proxy maps every public auth path → Railway grudge-api, rewrites
- * redirects to stay on id.grudge-studio.com, and sets fleet CORS.
- *
- * Path map (fleet buildFleetHubAuthRewrites):
- *   /login                → /api/auth/page  (redirect_uri → redirect)
- *   /auth/*               → /api/auth/*
- *   /api/auth/*           → /api/auth/*
- *   /grudge-game-bootstrap.js → upstream static
- *   /api/health           → upstream health
- *   /                     → /api/auth/page
+ * - The sign-in, account and sign-out pages are served from here, so they open without waiting for the game server and a
+ *   fix to them goes live with this Worker alone. The page is server/templates/auth-page.html, the same file the server has.
+ * - Someone who is already signed in is sent straight back to the app that asked, without seeing the page.
+ * - An app that names scopes gets a 15 minute read-only pass for those, never the login itself. See docs/GRUDGE_ID_LOGIN.md.
+ * - Everything else (/api/*, /auth/*, scripts, pictures) goes to the game server, and its redirects and cookies are kept on
+ *   this address.
  */
 
 const DEFAULT_UPSTREAM = "https://grudge-api-production-0d46.up.railway.app";
@@ -24,6 +16,8 @@ import {
   validateReturnUrl,
 } from "../../../shared/fleet/studioOrigins.ts";
 import { IDENTITY_ACCOUNTS_API } from "../../../shared/fleet/manifest.ts";
+import { injectAuthPageConfig } from "../../../server/authPageSanitize.ts";
+import AUTH_PAGE from "../../../server/templates/auth-page.html";
 
 const CANONICAL_API_ORIGIN = IDENTITY_ACCOUNTS_API;
 
@@ -179,124 +173,69 @@ export function sanitizeApi(raw, opts) {
   return "";
 }
 
-function mapUpstreamPath(url, opts) {
-  const publicHost = opts.publicHost;
-  const path = url.pathname;
-  const params = new URLSearchParams(url.search);
+function mapUpstreamPath(url) {
+  // Legacy /auth/* hub paths → /api/auth/* (sso-check, puter, …). The query stays as it is.
+  if (url.pathname.startsWith("/auth/") && url.pathname !== "/auth/") return "/api/auth" + url.pathname.slice("/auth".length) + url.search;
+  return url.pathname + url.search;
+}
 
-  // Account settings (ways to sign in + username) — same auth HTML, account view
-  if (path === "/account" || path === "/account/") {
-    const q = new URLSearchParams();
-    q.set("view", "account");
-    if (params.get("api")) q.set("api", params.get("api"));
-    const safeApi = sanitizeApi(params.get("api"), opts);
-    if (safeApi) q.set("api", safeApi);
-    return "/api/auth/page?" + q.toString();
-  }
+/** Addresses that show the page. The page itself reads the address to know which view to open. */
+const PAGE_PATHS = new Set(["/", "/login", "/auth", "/api/auth", "/api/auth/page", "/account", "/logout"]);
+/** Addresses people type or old links use. */
+const ALIASES = { "/signin": "/login", "/sign-in": "/login", "/signup": "/login", "/sign-up": "/login", "/register": "/login", "/profile": "/account", "/settings": "/account", "/signout": "/logout", "/sign-out": "/logout" };
+const plainPath = (pathname) => pathname.replace(/\/+$/, "") || "/";
 
-  // Pretty login entry — canonical for all apps
-  if (path === "/login" || path === "/login/") {
-    // Auth page now accepts redirect_uri|redirect|return|return_to (browser bar keeps public query).
-    // Still pass every alias so client-side qs parsing cannot miss the crafting handoff.
-    const redirect =
-      params.get("redirect_uri") ||
-      params.get("redirect") ||
-      params.get("return") ||
-      params.get("return_to") ||
-      params.get("returnUrl");
-    const q = new URLSearchParams();
-    const safeRedirect = sanitizeRedirect(redirect, opts);
-    if (safeRedirect) {
-      // Dual-write: public fleet param + legacy auth-page param
-      q.set("redirect_uri", safeRedirect);
-      q.set("redirect", safeRedirect);
+const sessionOf = (request) => /(?:^|;\s*)grudge_auth_token=([^;]+)/.exec(request.headers.get("Cookie") || "")?.[1] || "";
+const SCOPES = ["profile", "spawn", "characters", "equipment", "bag"];
+export const scopesIn = (raw) => { const asked = String(raw || "").split(/[\s,+]+/); return SCOPES.filter((s) => asked.includes(s)); };
+/** Who a pass is made for: the name the app gives, or its address. */
+const clientIn = (params, returnTo) => {
+  const name = String(params.get("client") || "").trim().toLowerCase();
+  return /^@?[a-z0-9][a-z0-9._/-]{0,79}$/.test(name) ? name : new URL(returnTo).hostname;
+};
+
+/**
+ * Where someone who is already signed in goes, or null when they need to see the page.
+ * Only for a real page visit with an allowed way back. A login window (origin=) needs the page, to talk to its opener.
+ */
+async function straightBack(request, url, ctx) {
+  const params = url.searchParams, session = sessionOf(request), dest = request.headers.get("Sec-Fetch-Dest");
+  if (!session || request.method !== "GET" || (dest && dest !== "document")) return null;
+  if (!["/", "/login", "/auth"].includes(plainPath(url.pathname))) return null;
+  if (["origin", "audience", "handoff", "prompt", "via", "view", "grudge_token"].some((k) => params.has(k))) return null;
+  const returnTo = pickRedirectParam(params, ctx.opts);
+  if (!returnTo || new URL(returnTo).origin === ctx.publicHost) return null;
+  const headers = { Cookie: `grudge_auth_token=${session}`, Authorization: `Bearer ${decodeURIComponent(session)}`, Accept: "application/json", "X-Forwarded-Host": "id.grudge-studio.com", "X-Forwarded-Proto": "https", "X-Grudge-Auth-Gateway": "id-gateway" };
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip) headers["X-Forwarded-For"] = ip;
+  const scopes = scopesIn(params.get("scope")), state = params.get("state");
+  try {
+    if (scopes.length) {
+      const r = await fetch(`${ctx.upstreamBase}/api/passport/pass`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ game: clientIn(params, returnTo), scopes }), signal: AbortSignal.timeout(5000) });
+      const d = r.ok ? await r.json() : null;
+      if (!d?.pass) return null;
+      const to = new URL(returnTo), h = new URLSearchParams(to.hash.slice(1));
+      h.set("grudge_pass", d.pass); h.set("grudge_scope", d.scopes.join(" ")); h.set("expires_in", String(d.expiresIn));
+      if (state) h.set("state", state);
+      to.hash = h.toString();
+      return { location: to.toString(), cookies: [] };
     }
-    if (params.get("app")) q.set("app", params.get("app"));
-    const origin = sanitizeOrigin(params.get("origin") || params.get("audience"), opts);
-    if (origin) q.set("origin", origin);
-    if (params.get("handoff")) q.set("handoff", params.get("handoff"));
-    const safeApiLogin = sanitizeApi(params.get("api"), opts);
-    if (safeApiLogin) q.set("api", safeApiLogin);
-    if (params.get("state")) q.set("state", params.get("state"));
-    if (params.get("scope")) q.set("scope", params.get("scope"));
-    return "/api/auth/page" + (q.toString() ? `?${q}` : "");
+    const r = await fetch(`${ctx.upstreamBase}/api/auth/sso-check?return=${encodeURIComponent(returnTo)}`, { headers, redirect: "manual", signal: AbortSignal.timeout(5000) });
+    const to = new URL(r.headers.get("Location") || "/", ctx.publicHost), want = new URL(returnTo);
+    // The server sends a session it doesn't accept back to /login, and an address it doesn't know somewhere else.
+    if (to.origin !== want.origin || to.pathname !== want.pathname || !to.searchParams.get("sso_token")) return null;
+    if (state) to.searchParams.set("state", state);
+    return { location: to.toString(), cookies: r.headers.getSetCookie?.() ?? [] };
+  } catch {
+    return null;
   }
+}
 
-  // Bare /auth → sign-in page (NOT bare /api/auth which 404'd without a handler)
-  if (path === "/auth" || path === "/auth/") {
-    const redirect =
-      params.get("redirect_uri") ||
-      params.get("redirect") ||
-      params.get("return") ||
-      params.get("return_to") ||
-      params.get("returnUrl");
-    const q = new URLSearchParams();
-    const safeRedirect = sanitizeRedirect(redirect, opts);
-    if (safeRedirect) {
-      q.set("redirect_uri", safeRedirect);
-      q.set("redirect", safeRedirect);
-    }
-    if (params.get("app")) q.set("app", params.get("app"));
-    const origin = sanitizeOrigin(params.get("origin") || params.get("audience"), opts);
-    if (origin) q.set("origin", origin);
-    if (params.get("handoff")) q.set("handoff", params.get("handoff"));
-    const safeApiAuth = sanitizeApi(params.get("api"), opts);
-    if (safeApiAuth) q.set("api", safeApiAuth);
-    if (params.get("state")) q.set("state", params.get("state"));
-    if (params.get("scope")) q.set("scope", params.get("scope"));
-    return "/api/auth/page" + (q.toString() ? `?${q}` : "");
-  }
-
-  // Legacy /auth/* hub paths → /api/auth/* (sso-check, puter, …)
-  if (path.startsWith("/auth/")) {
-    const rest = path.slice("/auth".length);
-    // Keep query as-is (sso-check uses ?return=)
-    return "/api/auth" + rest + url.search;
-  }
-
-  // Bare /api/auth?query → auth page (WCS / grudgewarlords deep links)
-  if (path === "/api/auth" || path === "/api/auth/") {
-    const redirect =
-      params.get("redirect_uri") ||
-      params.get("redirect") ||
-      params.get("return") ||
-      params.get("return_to") ||
-      params.get("returnUrl");
-    const q = new URLSearchParams();
-    const safeRedirect = sanitizeRedirect(redirect, opts);
-    if (safeRedirect) {
-      q.set("redirect_uri", safeRedirect);
-      q.set("redirect", safeRedirect);
-    }
-    if (params.get("app")) q.set("app", params.get("app"));
-    const origin = sanitizeOrigin(params.get("origin") || params.get("audience"), opts);
-    if (origin) q.set("origin", origin);
-    if (params.get("handoff")) q.set("handoff", params.get("handoff"));
-    const safeApi3 = sanitizeApi(params.get("api"), opts);
-    if (safeApi3) q.set("api", safeApi3);
-    if (params.get("state")) q.set("state", params.get("state"));
-    if (params.get("scope")) q.set("scope", params.get("scope"));
-    return "/api/auth/page" + (q.toString() ? `?${q}` : "");
-  }
-
-  // Root → auth page
-  if (path === "/" || path === "") {
-    const redirect =
-      params.get("redirect_uri") ||
-      params.get("redirect") ||
-      params.get("return") ||
-      params.get("return_to");
-    const q = new URLSearchParams();
-    const safeRedirect = sanitizeRedirect(redirect, opts);
-    if (safeRedirect) {
-      q.set("redirect_uri", safeRedirect);
-      q.set("redirect", safeRedirect);
-    }
-    return "/api/auth/page" + (q.toString() ? `?${q}` : "");
-  }
-
-  // Everything else (api/auth/*, bootstrap, health, static) as-is
-  return path + url.search;
+/** The page, filled in. `hasSession` saves someone who isn't signed in the wait for that answer. */
+function authPage(request, ctx) {
+  const html = injectAuthPageConfig(AUTH_PAGE, { dev: ctx.opts.dev, extraHosts: ctx.opts.extraHosts })
+    .replace("/*__GRUDGE_HAS_SESSION__*/true", String(!!sessionOf(request)));
+  return new Response(request.method === "HEAD" ? null : html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Grudge-Auth-Gateway": "id-gateway", ...securityHeaders() } });
 }
 
 /**
@@ -327,7 +266,7 @@ function prettyLoginLocation(searchParams, opts = {}) {
   const q = new URLSearchParams();
   q.set("redirect_uri", redir);
   q.set("redirect", redir);
-  for (const key of ["app", "origin", "handoff", "api", "audience", "state", "scope"]) {
+  for (const key of ["app", "origin", "handoff", "api", "audience", "state", "scope", "client"]) {
     if (key === "origin" || key === "audience") {
       const origin = sanitizeOrigin(
         searchParams.get(key),
@@ -421,7 +360,6 @@ function securityHeaders() {
     // Login opens in its own window and hands the result back with window.opener. Any other value cuts that tie,
     // because the game that opened the window sends no such header. Who may receive a result is decided by the login page.
     "Cross-Origin-Opener-Policy": "unsafe-none",
-    "Permissions-Policy": "popups=*",
     "Content-Security-Policy": `frame-ancestors ${frameAncestors}`,
   };
 }
@@ -558,7 +496,18 @@ export default {
     if (url.pathname === "/api/auth/telegram" && request.method === "POST") {
       return handleTelegramLogin(request, upstreamBase, upstreamHost);
     }
-    const mapped = mapUpstreamPath(url, studioOpts);
+    if (request.method === "GET" || request.method === "HEAD") {
+      const path = plainPath(url.pathname), ctx = { upstreamBase, publicHost, opts: studioOpts };
+      if (Object.hasOwn(ALIASES, path)) return new Response(null, { status: 302, headers: { Location: ALIASES[path] + url.search, "Cache-Control": "no-store" } });
+      if (PAGE_PATHS.has(path)) {
+        const back = await straightBack(request, url, ctx);
+        if (!back) return authPage(request, ctx);
+        const headers = new Headers({ Location: back.location, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Grudge-Auth-Gateway": "id-gateway" });
+        for (const c of back.cookies) headers.append("Set-Cookie", rewriteSetCookie(c));
+        return new Response(null, { status: 302, headers });
+      }
+    }
+    const mapped = mapUpstreamPath(url);
     const target = upstreamBase + mapped;
 
     const init = {
@@ -652,103 +601,6 @@ export default {
       for (const sc of cookies) {
         outHeaders.append("Set-Cookie", sc);
       }
-    }
-
-    /**
-     * Auth page is proxied: browser URL stays /login?redirect_uri=… while upstream
-     * historically only set ?redirect=. Client JS reads location.search — without
-     * reading redirect_uri, handoff never returns to grudge-crafting.puter.site.
-     * Patch the HTML at the edge so returnTo always sees fleet redirect_uri.
-     */
-    const ctype = (outHeaders.get("Content-Type") || "").toLowerCase();
-    const isAuthHtml =
-      ctype.includes("text/html") &&
-      (mapped.startsWith("/api/auth/page") ||
-        url.pathname === "/login" ||
-        url.pathname === "/" ||
-        url.pathname.startsWith("/api/auth/page"));
-    if (isAuthHtml && request.method === "GET") {
-      let html = await upstream.text();
-      let patched = html
-        .replace(
-          /const returnTo = qs\.get\("redirect"\) \|\| qs\.get\("return_to"\) \|\| null;/,
-          'const returnTo = qs.get("redirect_uri") || qs.get("redirect") || qs.get("return_to") || qs.get("return") || qs.get("returnUrl") || null;',
-        )
-        .replace(
-          /const returnTo = qs\.get\("redirect_uri"\) \|\| qs\.get\("redirect"\) \|\| qs\.get\("return_to"\) \|\| qs\.get\("return"\) \|\| qs\.get\("returnUrl"\) \|\| null;/,
-          'const returnTo = qs.get("redirect_uri") || qs.get("redirect") || qs.get("return_to") || qs.get("return") || qs.get("returnUrl") || null;',
-        )
-        .replace(
-          /let returnTo = qs\.get\("redirect_uri"\) \|\| qs\.get\("redirect"\) \|\| qs\.get\("return_to"\) \|\| qs\.get\("return"\) \|\| qs\.get\("returnUrl"\) \|\| null;/,
-          'let returnTo = isAllowedReturnUrl(qs.get("redirect_uri") || qs.get("redirect") || qs.get("return_to") || qs.get("return") || qs.get("returnUrl") || "", { allowRelative: true });',
-        );
-
-      // Arrow glyphs before Back/Sign-in render as "ack" / "ign in page" in some fonts.
-      patched = patched
-        .replace(/>[^A-Za-z0-9<]{1,6}\s*Back<\/button>/g, ">Back</button>")
-        .replace(/>[^A-Za-z0-9<]{1,6}\s*Sign in page<\/button>/g, ">Sign in page</button>");
-
-      // Absolute brand assets so proxied /login (e.g. warlord-genesis.vercel.app/login) still paints.
-      patched = patched
-        .replace(
-          /url\(["']?\/auth-bg-racalvin\.jpg["']?\)/g,
-          'url("https://id.grudge-studio.com/auth-bg-racalvin.jpg")',
-        )
-        .replace(
-          /src=["']\/grudge-id-logo\.png["']/g,
-          'src="https://id.grudge-studio.com/grudge-id-logo.png"',
-        )
-        .replace(
-          /src=["']\/brand\/logo\.png["']/g,
-          'src="https://id.grudge-studio.com/brand/logo.png"',
-        );
-
-      // Inject missing fleet HOST_LABELS (Warlord Genesis + crafting)
-      if (patched.includes("HOST_LABELS")) {
-        if (!patched.includes("grudge-crafting.puter.site")) {
-          patched = patched.replace(
-            '"wcs.grudge-studio.com": "Warlord Crafting Suite",',
-            '"wcs.grudge-studio.com": "Warlord Crafting Suite",\n  "grudge-crafting.puter.site": "Warlord Crafting Suite",',
-          );
-        }
-        if (!patched.includes("warlord-genesis.vercel.app")) {
-          patched = patched.replace(
-            '"www.grudgewarlords.com": "Grudge Warlords",',
-            '"www.grudgewarlords.com": "Grudge Warlords",\n  "warlord-genesis.vercel.app": "Warlord Genesis",\n  "warstrat.grudge-studio.com": "Warlord Genesis",',
-          );
-        }
-      }
-      if (patched.includes("APP_LABELS") && !patched.includes('genesis: "Warlord Genesis"')) {
-        patched = patched.replace(
-          'warlords: "Grudge Warlords",',
-          'warlords: "Grudge Warlords",\n  genesis: "Warlord Genesis",\n  warlord: "Warlord Genesis",',
-        );
-      }
-      // Preview vercel hosts opened from warlord-genesis-*
-      if (
-        patched.includes('host.endsWith(".vercel.app")') &&
-        !patched.includes('host.startsWith("warlord-genesis")')
-      ) {
-        patched = patched.replace(
-          'if (host.endsWith(".vercel.app")) return "Grudge App";',
-          'if (host.endsWith(".vercel.app")) {\n        if (host.startsWith("warlord-genesis")) return "Warlord Genesis";\n        if (host.startsWith("voxgrudge")) return "VoxGrudge";\n        return "Grudge App";\n      }',
-        );
-      }
-
-      if (!patched.includes("btn-telegram")) {
-        patched = patched.replace(
-          "</body>",
-          `<script>(function(){var id=${TELEGRAM_CLIENT_ID};function load(){if(window.Telegram&&Telegram.Login&&Telegram.Login.auth)return Promise.resolve();return new Promise(function(ok,bad){var s=document.createElement("script");s.src="https://telegram.org/js/telegram-login.js";s.async=true;s.onload=function(){ok();};s.onerror=function(){bad(new Error("Telegram login failed to load"));};document.head.appendChild(s);});}var row=document.querySelector(".oauth-row");var btn=document.getElementById("btn-telegram");if(!btn&&row){btn=document.createElement("button");btn.className="oauth";btn.id="btn-telegram";btn.type="button";btn.title="Telegram";btn.setAttribute("aria-label","Sign in with Telegram");btn.textContent="Tg";row.appendChild(btn);}if(!btn)return;btn.addEventListener("click",async function(){if(typeof busy==="function")busy(btn,true,"Opening…");try{await load();var result=await new Promise(function(ok){Telegram.Login.auth({client_id:id,scope:["profile","write"],lang:"en"},ok);});if(!result||result.error||!result.id_token){if(result&&result.error&&result.error!=="popup_closed"&&typeof toast==="function")toast(String(result.error||"Telegram sign-in was cancelled."),"error");return;}var user=await api("/api/auth/telegram",{method:"POST",body:JSON.stringify({id_token:result.id_token})});await afterAuth(user);}catch(e){if(typeof toast==="function")toast((e&&e.message)||"Telegram sign-in failed.","error");}finally{if(typeof busy==="function")busy(btn,false);}});})();</script></body>`,
-        );
-      }
-      outHeaders.delete("content-length");
-      outHeaders.set("X-Grudge-Auth-ReturnTo-Patch", "1");
-      outHeaders.set("X-Grudge-Auth-Ui-Patch", "warlord-login-v1");
-      return new Response(patched, {
-        status: upstream.status,
-        statusText: upstream.statusText,
-        headers: outHeaders,
-      });
     }
 
     return new Response(upstream.body, {

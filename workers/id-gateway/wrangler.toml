@@ -10,6 +10,16 @@ compatibility_flags = ["nodejs_compat"]
 account_id = "ee475864561b02d4588180b8b9acf694"
 workers_dev = true
 
+# The sign-in page, as text. It uses the same allowlist code as the server.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[alias]
+"@shared/fleet/studioOrigins" = "../../shared/fleet/studioOrigins.ts"
+"@shared/fleet/manifest" = "../../shared/fleet/manifest.ts"
+
 [observability]
 enabled = true
 head_sampling_rate = 1

@@ -35,12 +35,6 @@ function preflight(origin, env = PROD_ENV, path = "/api/auth/login") {
   );
 }
 
-async function upstreamQueryFor(path, env = PROD_ENV) {
-  await worker.fetch(new Request(`https://id.grudge-studio.com${path}`), env);
-  expect(upstreamCalls.length).toBe(1);
-  return new URL(upstreamCalls[0]).searchParams;
-}
-
 describe("id-gateway CORS", () => {
   it("does not reflect attacker origins or send credentials", async () => {
     for (const origin of [
@@ -83,47 +77,97 @@ describe("id-gateway CORS", () => {
   });
 });
 
-describe("id-gateway return URL sanitising", () => {
-  it("strips attacker redirect_uri before proxying /login", async () => {
-    const q = await upstreamQueryFor("/login?redirect_uri=https://attacker-probe.vercel.app/cb");
-    expect(q.get("redirect_uri")).toBeNull();
-    expect(q.get("redirect")).toBeNull();
+const JWT = "header.payload.signature-long-enough";
+const visit = (path, { cookie = `grudge_auth_token=${JWT}`, headers = {}, env = PROD_ENV } = {}) =>
+  worker.fetch(new Request(`https://id.grudge-studio.com${path}`, { headers: { ...(cookie ? { Cookie: cookie } : {}), "Sec-Fetch-Dest": "document", ...headers } }), env);
+const back = "https://games.grudge-studio.com/play";
+const loginTo = (to, more = "") => `/login?redirect_uri=${encodeURIComponent(to)}${more}`;
+
+describe("the page is served from here", () => {
+  it("without asking the game server, for every address that shows it", async () => {
+    for (const path of ["/", "/login", "/login/", "/auth", "/api/auth", "/api/auth/page", "/account", "/logout"]) {
+      const res = await visit(path, { cookie: "" });
+      expect(res.status, path).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('id="view-choose"');
+      expect(html).toContain("const maySignedIn = false ||");
+      expect(html).toContain('"games.grudge-studio.com"');
+      expect(html).not.toMatch(/__GRUDGE_/);
+    }
+    expect(upstreamCalls).toEqual([]);
   });
 
-  it("strips //evil, /\\evil, userinfo and look-alike hosts", async () => {
-    for (const bad of [
-      "//evil.example/cb",
-      "/\\evil.example/cb",
-      "https://evil.example@grudge-studio.com/cb",
-      "https://grudge-studio.com@evil.example/cb",
-      "https://grudge-studio.com.evil.com/cb",
-      "https://attacker.workers.dev/cb",
-    ]) {
-      upstreamCalls = [];
-      const q = await upstreamQueryFor(`/login?redirect_uri=${encodeURIComponent(bad)}`);
-      expect(q.get("redirect_uri")).toBeNull();
-      expect(q.get("redirect")).toBeNull();
+  it("tells the page when there may be a login, and old addresses lead to it", async () => {
+    expect(await (await visit("/account")).text()).toContain("const maySignedIn = true ||");
+    for (const [from, to] of [["/signup?app=x", "/login?app=x"], ["/profile", "/account"], ["/signout", "/logout"]]) {
+      expect((await visit(from)).headers.get("Location")).toBe(to);
     }
   });
 
-  it("keeps an allowlisted return and origin", async () => {
-    const q = await upstreamQueryFor(
-      `/login?redirect_uri=${encodeURIComponent("https://wallet.grudge-studio.com/cb")}&origin=${encodeURIComponent("https://wallet.grudge-studio.com")}`,
-    );
-    expect(q.get("redirect_uri")).toBe("https://wallet.grudge-studio.com/cb");
-    expect(q.get("redirect")).toBe("https://wallet.grudge-studio.com/cb");
-    expect(q.get("origin")).toBe("https://wallet.grudge-studio.com");
+  it("still passes everything else on", async () => {
+    await visit("/api/auth/providers");
+    await visit("/auth/sso-check?return=x");
+    await worker.fetch(new Request("https://id.grudge-studio.com/api/auth/login", { method: "POST", body: "{}" }), PROD_ENV);
+    expect(upstreamCalls).toEqual(["https://upstream.example.test/api/auth/providers", "https://upstream.example.test/api/auth/sso-check?return=x", "https://upstream.example.test/api/auth/login"]);
+  });
+});
+
+describe("someone already signed in", () => {
+  const server = (answer) => {
+    const asked = [];
+    vi.stubGlobal("fetch", vi.fn(async (target, init) => { asked.push({ target: String(target), init }); return answer(String(target), init); }));
+    return asked;
+  };
+
+  it("goes straight back to the app, with the state it sent", async () => {
+    const asked = server(() => new Response(null, { status: 302, headers: { Location: `${back}?sso_token=${JWT}`, "Set-Cookie": "grudge_auth_token=new; Path=/" } }));
+    const res = await visit(loginTo(back, "&state=abc"));
+    expect(res.status).toBe(302);
+    const to = new URL(res.headers.get("Location"));
+    expect(to.origin + to.pathname).toBe(back);
+    expect(to.searchParams.get("state")).toBe("abc");
+    expect(res.headers.get("Set-Cookie")).toContain("Domain=.grudge-studio.com");
+    expect(asked[0].target).toBe(`https://upstream.example.test/api/auth/sso-check?return=${encodeURIComponent(back)}`);
   });
 
-  it("drops localhost returns in production but keeps them in explicit development", async () => {
-    const prod = await upstreamQueryFor("/login?redirect_uri=http://localhost:5173/cb");
-    expect(prod.get("redirect_uri")).toBeNull();
-    upstreamCalls = [];
-    const dev = await upstreamQueryFor("/login?redirect_uri=http://localhost:5173/cb", {
-      ...PROD_ENV,
-      ENVIRONMENT: "development",
-    });
-    expect(dev.get("redirect_uri")).toBe("http://localhost:5173/cb");
+  it("an app that names scopes gets a pass for those and never the login", async () => {
+    const asked = server(() => Response.json({ pass: "the-pass", scopes: ["profile", "characters"], expiresIn: 900 }));
+    const res = await visit(loginTo(back, "&scope=characters+profile+everything&state=s1&client=@racalvin/mass-producer"));
+    const to = new URL(res.headers.get("Location"));
+    expect(to.search).toBe("");
+    expect(Object.fromEntries(new URLSearchParams(to.hash.slice(1)))).toEqual({ grudge_pass: "the-pass", grudge_scope: "profile characters", expires_in: "900", state: "s1" });
+    expect(res.headers.get("Location")).not.toContain(JWT);
+    expect(JSON.parse(asked[0].init.body)).toEqual({ game: "@racalvin/mass-producer", scopes: ["profile", "characters"] });
+  });
+
+  it("sees the page when the login has run out, the server is down, or the app isn't known", async () => {
+    for (const answer of [
+      () => new Response(null, { status: 302, headers: { Location: `/login?redirect_uri=${encodeURIComponent(back)}` } }),
+      () => new Response(null, { status: 302, headers: { Location: `https://grudgewarlords.com/?sso_token=${JWT}` } }),
+      () => { throw new TypeError("fetch failed"); },
+      () => new Response("no", { status: 500 }),
+    ]) {
+      server(answer);
+      expect((await visit(loginTo(back))).status).toBe(200);
+    }
+    server(() => new Response("no", { status: 401 }));
+    expect((await visit(loginTo(back, "&scope=profile"))).status).toBe(200);
+  });
+
+  it("is never sent to an address that isn't ours", async () => {
+    const asked = server(() => Response.json({ pass: "p", scopes: ["profile"], expiresIn: 900 }));
+    for (const bad of ["https://attacker-probe.vercel.app/cb", "//evil.example/cb", "/\\evil.example/cb", "https://evil.example@grudge-studio.com/cb", "https://grudge-studio.com@evil.example/cb", "https://grudge-studio.com.evil.com/cb", "http://localhost:5173/cb", "javascript:alert(1)"]) {
+      for (const more of ["", "&scope=profile"]) expect((await visit(loginTo(bad, more))).status, bad).toBe(200);
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it("sees the page in a login window, in a frame, and when the app asks for a fresh login", async () => {
+    const asked = server(() => Response.json({}));
+    expect((await visit(loginTo(back, "&origin=https://games.grudge-studio.com"))).status).toBe(200);
+    expect((await visit(loginTo(back, "&prompt=login"))).status).toBe(200);
+    expect((await visit(loginTo(back), { headers: { "Sec-Fetch-Dest": "iframe" } })).status).toBe(200);
+    expect(asked).toEqual([]);
   });
 });
 
