@@ -68,7 +68,7 @@ export function WarlordsShell({
             </a>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden 2xl:flex items-center gap-1">
             {WARLORDS_NAV.map((item) => {
               const active =
                 item.href === '/'
@@ -145,7 +145,7 @@ export function WarlordsShell({
         </div>
 
         {/* Mobile nav */}
-        <div className="md:hidden flex gap-1 px-3 pb-2 overflow-x-auto">
+        <div className="2xl:hidden flex gap-1 px-3 pb-2 overflow-x-auto">
           {WARLORDS_NAV.map((item) => (
             <Link asChild key={item.id} href={item.href}>
               <a

@@ -22,7 +22,7 @@ export const FALLBACK_IMAGES: Record<string, string> = {
   weapon: assetUrl("/icons/weapons_full/sword_common.png"),
   armor: assetUrl("/icons/armor_full/armor_common.png"),
   portrait: assetUrl("/images/portraits/human.png"),
-  background: assetUrl("/backgrounds/general.png"),
+  background: "/art/general.webp",
   combat_bg: assetUrl("/backgrounds/battle_arena_default.png"),
   sprite: assetUrl("/sprites/soldier/Idle.png"),
   icon: assetUrl("/icons/Icons_Essential/Essential_icon_01.png"),

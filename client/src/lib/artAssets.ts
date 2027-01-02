@@ -88,12 +88,12 @@ export function getClassHeroImage(cls: string): string {
 
 /** Combat arena backgrounds — shared by CombatArena + admin-combat */
 export const COMBAT_BACKGROUNDS: CombatBackground[] = [
-  { id: 'fields', name: 'Open Fields', path: assetUrl('/backgrounds/verdant_plains.png') },
+  { id: 'fields', name: 'Open Fields', path: '/art/verdant_plains.webp' },
   { id: 'market', name: 'Town Market', path: assetUrl('/backgrounds/tavern_bg.png') },
   { id: 'settlement', name: 'Settlement Gates', path: assetUrl('/backgrounds/castle_arena.jpg') },
   { id: 'coast', name: 'Island Coast', path: assetUrl('/backgrounds/ocean_battle.png') },
   { id: 'dungeon', name: 'Shadow Depths', path: assetUrl('/backgrounds/purple_dungeon.png') },
-  { id: 'lava', name: 'Volcanic Field', path: assetUrl('/backgrounds/volcanic_battle.png') },
+  { id: 'lava', name: 'Volcanic Field', path: '/art/volcanic_battle.webp' },
   { id: 'frozen', name: 'Frozen Wastes', path: assetUrl('/backgrounds/frozen_battle.png') },
   { id: 'arena', name: 'Arena', path: assetUrl('/backgrounds/arena_battle.png') },
 ];
@@ -113,24 +113,24 @@ export const ATTRIBUTE_SIGILS: Record<string, string> = {
 // ── Game card background images ──────────────────────────────────────────────
 
 export const GAME_CARD_BACKGROUNDS: Record<string, string> = {
-  island:       assetUrl('/backgrounds/island-map.png'),
-  island2d:     assetUrl('/backgrounds/island-map.png'),
+  island:       '/art/island-map.webp',
+  island2d:     '/art/island-map.webp',
   crafting:     assetUrl('/images/professions/steampunk_blueprint_background_with_gears.png'),
   character:    BACKGROUNDS.darkFantasy1,
   tutorial:     assetUrl('/images/events/dungeon-raid-1.png'),
-  homeisland:   assetUrl('/backgrounds/island-map.png'),
+  homeisland:   '/art/island-map.webp',
   'warlords-pipeline': BACKGROUNDS.darkFantasy1,
-  tactical:     assetUrl('/backgrounds/general.png'),
+  tactical:     '/art/general.webp',
   ocean:        assetUrl('/backgrounds/ocean_battle.png'),
-  play:         assetUrl('/images/events/faction-war.png'),
-  'islands-hub': assetUrl('/backgrounds/island-map.png'),
-  rtsgrudge:    assetUrl('/images/events/faction-war.png'),
+  play:         '/art/faction-war.webp',
+  'islands-hub': '/art/island-map.webp',
+  rtsgrudge:    '/art/faction-war.webp',
   warlords3d:   BACKGROUNDS.darkFantasy3,
   forge:        assetUrl('/images/professions/steampunk_blueprint_background_with_gears.png'),
   combat:       assetUrl('/backgrounds/main-menu.png'),
   dungeon:      assetUrl('/images/events/dungeon-raid-1.png'),
   professions:  assetUrl('/images/professions/dark_underground_mine_with_glowing_crystals.png'),
-  worldmap:     assetUrl('/backgrounds/general.png'),
+  worldmap:     '/art/general.webp',
   skills:       assetUrl('/images/professions/cosmic_arcane_void_magic_background.png'),
   harvest:      assetUrl('/images/professions/ancient_mystical_forest_with_glowing_particles.png'),
   sailing:      assetUrl('/backgrounds/ocean_battle.png'),
@@ -139,12 +139,12 @@ export const GAME_CARD_BACKGROUNDS: Record<string, string> = {
 /** Landing page section art (grudge.studio) — prefer CDN backgrounds that 200 */
 export const LANDING_SECTION_ART = {
   heroFallback: assetUrl('/backgrounds/main-menu.png'),
-  factions: assetUrl('/images/events/faction-war.png'),
-  world: assetUrl('/backgrounds/general.png'),
-  path: assetUrl('/backgrounds/island-map.png'),
+  factions: '/art/faction-war.webp',
+  world: '/art/general.webp',
+  path: '/art/island-map.webp',
   crusade: assetUrl('/backgrounds/castle_arena.jpg'),
-  legion: assetUrl('/backgrounds/volcanic_battle.png'),
-  fabled: assetUrl('/backgrounds/verdant_plains.png'),
+  legion: '/art/volcanic_battle.webp',
+  fabled: '/art/verdant_plains.webp',
   pirate: assetUrl('/backgrounds/ocean_battle.png'),
   dungeon: assetUrl('/images/events/dungeon-raid-1.png'),
   void: assetUrl('/images/professions/cosmic_arcane_void_magic_background.png'),
@@ -155,11 +155,11 @@ export const LANDING_SECTION_ART = {
  * Local SPA assets under public/backgrounds — not R2-dependent for first paint.
  */
 export const PRODUCTION_PATH_ART = {
-  opening: '/backgrounds/production-path-01-opening.jpg',
-  createHero: '/backgrounds/production-path-02-create-hero.jpg',
-  tutorial: '/backgrounds/production-path-03-tutorial.jpg',
-  openWorld: '/backgrounds/production-path-04-open-world.jpg',
-  homeIsland: '/backgrounds/production-path-05-home-island.jpg',
+  opening: '/backgrounds/production-path-01-opening.webp',
+  createHero: '/backgrounds/production-path-02-create-hero.webp',
+  tutorial: '/backgrounds/production-path-03-tutorial.webp',
+  openWorld: '/backgrounds/production-path-04-open-world.webp',
+  homeIsland: '/backgrounds/production-path-05-home-island.webp',
 } as const;
 
 /** Safe img: hide broken art instead of broken-icon flash */
