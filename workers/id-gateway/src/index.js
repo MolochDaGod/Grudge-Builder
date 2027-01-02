@@ -187,7 +187,11 @@ const plainPath = (pathname) => pathname.replace(/\/+$/, "") || "/";
 
 const sessionOf = (request) => /(?:^|;\s*)grudge_auth_token=([^;]+)/.exec(request.headers.get("Cookie") || "")?.[1] || "";
 const SCOPES = ["profile", "spawn", "characters", "equipment", "bag"];
-export const scopesIn = (raw) => { const asked = String(raw || "").split(/[\s,+]+/); return SCOPES.filter((s) => asked.includes(s)); };
+/** What was asked for. Words we don't know never turn into the whole login: they get the smallest pass. */
+export const scopesIn = (raw) => {
+  const asked = String(raw || "").split(/[\s,+]+/).filter(Boolean), known = SCOPES.filter((s) => asked.includes(s));
+  return known.length || !asked.length ? known : ["profile"];
+};
 /** Who a pass is made for: the name the app gives, or its address. */
 const clientIn = (params, returnTo) => {
   const name = String(params.get("client") || "").trim().toLowerCase();

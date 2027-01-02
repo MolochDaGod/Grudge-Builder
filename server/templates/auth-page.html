@@ -749,6 +749,8 @@ try {
 const SCOPE_WORDS = { profile: "your name and picture", spawn: "your Spawn name", characters: "your heroes", equipment: "your heroes' gear", bag: "your bag" };
 const askedScopes = (qs.get("scope") || "").split(/[\s,+]+/);
 const wantedScopes = Object.keys(SCOPE_WORDS).filter((x) => askedScopes.includes(x));
+// A scope we do not know gets the smallest pass, never the whole login.
+if (!wantedScopes.length && askedScopes.some(Boolean)) wantedScopes.push("profile");
 const appState = qs.get("state") || "";
 /** False when this browser has no Grudge login, so there is nothing to wait for. */
 const maySignedIn = /*__GRUDGE_HAS_SESSION__*/true || CONFIG.apiBase !== location.origin;

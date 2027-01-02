@@ -11,7 +11,7 @@ https://id.grudge-studio.com/login?redirect_uri=https://games.grudge-studio.com/
 | Name | What it does |
 |---|---|
 | `redirect_uri` | Where to go afterwards. Only addresses on the studio's list (`shared/fleet/studioOrigins.ts`) get a login. |
-| `scope` | What the app may read, with spaces between: `profile`, `spawn`, `characters`, `equipment`, `bag`. The page tells the player in plain words. |
+| `scope` | What the app may read, with spaces between: `profile`, `spawn`, `characters`, `equipment`, `bag`. The page tells the player in plain words. Anything else counts as `profile`. |
 | `state` | Any short text. It comes back unchanged, so the app knows it asked. |
 | `app` | Which app is asking. It sets the name the page shows. |
 | `client` | Only with `scope`: a name for the app the pass is for, when the address alone does not say. |

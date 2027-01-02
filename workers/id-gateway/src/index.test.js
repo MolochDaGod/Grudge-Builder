@@ -140,6 +140,13 @@ describe("someone already signed in", () => {
     expect(JSON.parse(asked[0].init.body)).toEqual({ game: "@racalvin/mass-producer", scopes: ["profile", "characters"] });
   });
 
+  it("a scope we don't know gets the smallest pass, never the login", async () => {
+    const asked = server(() => Response.json({ pass: "p", scopes: ["profile"], expiresIn: 900 }));
+    const res = await visit(loginTo(back, "&scope=profil"));
+    expect(res.headers.get("Location")).not.toContain("sso_token");
+    expect(JSON.parse(asked[0].init.body).scopes).toEqual(["profile"]);
+  });
+
   it("sees the page when the login has run out, the server is down, or the app isn't known", async () => {
     for (const answer of [
       () => new Response(null, { status: 302, headers: { Location: `/login?redirect_uri=${encodeURIComponent(back)}` } }),
