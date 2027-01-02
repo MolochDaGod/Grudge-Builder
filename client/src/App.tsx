@@ -105,7 +105,6 @@ const EditorPage = lazy(() => import("@/pages/editor"));
 const ForgePage = lazy(() => import("@/pages/forge"));
 const ScenePage = lazy(() => import("@/pages/scene"));
 const Grudge6ViewerPage = lazy(() => import("@/pages/grudge6-viewer"));
-import { StudioFriendsDock } from "@/components/StudioFriendsDock";
 // Lazy-load the organizer page: it pulls in react-force-graph → aframe-extras
 // (A-Frame VR lib that uses THREE as a global). Code-splitting it keeps
 // aframe out of the main bundle and loads it only when /organizer is visited.
@@ -347,7 +346,6 @@ function AppContent() {
           <GrudgeAI />
           <GrudgeTruthBadge />
           <GrudgeTokenWidget />
-          <StudioFriendsDock />
           <PuterFooter />
         </>}
       </TooltipProvider>

@@ -219,7 +219,7 @@ export default function WarlordsLandingPage() {
             >
               WARLORDS
             </h2>
-            <p className="text-slate-400 max-w-xl text-base leading-relaxed mb-2">
+            <p className="text-slate-400 max-w-xl text-base leading-relaxed mb-2 pr-6 sm:pr-0">
               Three gods. Three factions. Nine seas of islands. The Cosmic Waterfall consumes the edge of existence —
               while Racalvin&apos;s Domain holds the center.
             </p>

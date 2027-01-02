@@ -11,7 +11,7 @@ export function PuterFooter() {
   return (
     <>
       <footer 
-        className="fixed bottom-0 left-0 right-0 py-2 px-4 bg-gradient-to-t from-black/80 to-transparent text-center z-50"
+        className="fixed bottom-0 left-0 right-0 py-2 pl-4 pr-24 sm:pr-4 [@media(max-width:640px)_and_(max-height:700px)]:hidden bg-gradient-to-t from-black/80 to-transparent text-center z-50"
         data-testid="footer-studio"
       >
         <div className="flex items-center justify-center gap-4 text-xs text-gray-400">
