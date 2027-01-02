@@ -241,7 +241,7 @@ export default function WarlordsLandingPage() {
               >
                 YOUR WORLDS
               </button>
-              <Link href="/lore">
+              <Link asChild href="/lore">
                 <a className="px-6 py-3.5 rounded-xl text-sm font-semibold tracking-wide border border-white/10 text-slate-300 no-underline inline-flex items-center gap-2 hover:border-amber-500/40">
                   <BookOpen className="w-4 h-4" />
                   Read the lore
@@ -290,7 +290,7 @@ export default function WarlordsLandingPage() {
               Warlords and Social stay on this domain. Play opens in the game window, with an organizer beside it.
             </p>
           </div>
-          <Link href="/worlds">
+          <Link asChild href="/worlds">
             <a className="text-xs text-amber-500/80 hover:text-amber-400 no-underline flex items-center gap-1">
               Open the desk <ChevronRight className="w-3.5 h-3.5" />
             </a>
@@ -348,7 +348,7 @@ export default function WarlordsLandingPage() {
               </h3>
               <p className="text-slate-500 text-sm mt-1">Choose your allegiance — or sail as a free warlord.</p>
             </div>
-            <Link href="/lore/factions">
+            <Link asChild href="/lore/factions">
               <a className="text-xs text-amber-500/80 hover:text-amber-400 no-underline flex items-center gap-1">
                 All faction lore <ChevronRight className="w-3.5 h-3.5" />
               </a>
@@ -358,7 +358,7 @@ export default function WarlordsLandingPage() {
             {FACTION_UI.map(({ id, Emblem, blurb, art }) => {
               const f = FACTIONS[id];
               return (
-                <Link key={id} href="/lore/factions">
+                <Link asChild key={id} href="/lore/factions">
                   <a
                     className="group block relative overflow-hidden rounded-2xl min-h-[220px] border no-underline transition-transform hover:-translate-y-1"
                     style={{ borderColor: `${f.color}55` }}
@@ -422,7 +422,7 @@ export default function WarlordsLandingPage() {
             ))}
             <li className="text-amber-400/80">+ more…</li>
           </ul>
-          <Link href="/lore/world">
+          <Link asChild href="/lore/world">
             <a className="inline-flex items-center gap-1 mt-5 text-xs text-amber-300 no-underline hover:text-amber-200">
               World lore <ChevronRight className="w-3 h-3" />
             </a>
@@ -451,12 +451,12 @@ export default function WarlordsLandingPage() {
             </li>
           </ol>
           <div className="flex flex-wrap gap-2 mt-5">
-            <Link href="/account">
+            <Link asChild href="/account">
               <a className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-white/20 text-slate-100 no-underline hover:border-amber-500/40 bg-black/30">
                 <User className="w-3.5 h-3.5" /> Account
               </a>
             </Link>
-            <Link href="/hero-codex">
+            <Link asChild href="/hero-codex">
               <a className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border border-white/20 text-slate-100 no-underline hover:border-amber-500/40 bg-black/30">
                 Hero codex
               </a>

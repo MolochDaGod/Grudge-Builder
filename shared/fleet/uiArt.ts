@@ -77,12 +77,12 @@ export interface UiArtRegistry {
  * NEVER use imgur / placeholder art on Warlords product surfaces.
  */
 export const WARLORDS_RACE_PORTRAIT_PATHS: Record<UiRaceId, string> = {
-  human: "/races/human-portrait.png",
-  barbarian: "/races/barbarian-portrait.png",
-  elf: "/races/elf-portrait.png",
-  dwarf: "/races/dwarf-portrait.png",
-  orc: "/races/orc-portrait.png",
-  undead: "/races/undead-portrait.png",
+  human: "/races/human-portrait.webp",
+  barbarian: "/races/barbarian-portrait.webp",
+  elf: "/races/elf-portrait.webp",
+  dwarf: "/races/dwarf-portrait.webp",
+  orc: "/races/orc-portrait.webp",
+  undead: "/races/undead-portrait.webp",
 };
 
 const ASSETS_CDN = "https://assets.grudge-studio.com";

@@ -6,9 +6,19 @@ import { useEffect } from "react";
 
 /**
  * Floating ONE TRUTH health panel — shows whether fleet wiring + icons are live.
- * Visible on all pages; collapsed by default. Full detail at /systems.
+ * For the studio only: on a dev server, or after localStorage.grudge_show_truth = "1". Players never see it and their
+ * browser never runs the audit. Full detail at /systems.
  */
+function wanted(): boolean {
+  if (import.meta.env.DEV) return true;
+  try { return localStorage.getItem("grudge_show_truth") === "1"; } catch { return false; }
+}
+
 export function GrudgeTruthBadge() {
+  return wanted() ? <Badge /> : null;
+}
+
+function Badge() {
   const [open, setOpen] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);

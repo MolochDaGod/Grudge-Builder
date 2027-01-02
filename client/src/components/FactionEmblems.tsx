@@ -16,9 +16,9 @@ interface EmblemProps {
 }
 
 const FACTION_ICON: Record<'crusade' | 'legion' | 'fabled', string> = {
-  crusade: '/assets/factions/crusade-emblem.png',
-  legion: '/assets/factions/legion-emblem.png',
-  fabled: '/assets/factions/fabled-emblem.png',
+  crusade: '/assets/factions/crusade-emblem.webp',
+  legion: '/assets/factions/legion-emblem.webp',
+  fabled: '/assets/factions/fabled-emblem.webp',
 };
 
 function CrusadeSvg({ size = 32, className = '' }: EmblemProps) {
