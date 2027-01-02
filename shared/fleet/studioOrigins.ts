@@ -1,6 +1,9 @@
 export const STUDIO_HOSTS = [
   // grudge-studio.com
+  "ale-ai.grudge-studio.com",
   "grudge-studio.com",
+  "guild.grudge-studio.com",
+  "stream.grudge-studio.com",
   "www.grudge-studio.com",
   "id.grudge-studio.com",
   "ai.grudge-studio.com",

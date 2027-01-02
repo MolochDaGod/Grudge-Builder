@@ -9,10 +9,10 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l11 5v8c0 7-4.7 12.4-11 15C9.7 27.4 5 22 5 15V7z' fill='%231a1405' stroke='%23d4af37' stroke-width='1.6'/%3E%3C/svg%3E" />
 <meta name="grudge-api" content="" />
 <meta http-equiv="Content-Security-Policy-Report-Only" content="connect-src 'self' https://grudge-api-production-0d46.up.railway.app https://discord.com wss://grudge-api-production-0d46.up.railway.app" />
-<script src="https://js.puter.com/v2/"></script>
+<script src="https://js.puter.com/v2/" async onload="dispatchEvent(new Event('puter-ready'))"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <style>
 :root {
   --bg: #08080c;
@@ -57,7 +57,7 @@ body {
   background-image:
     linear-gradient(180deg, rgba(5, 5, 10, 0.55) 0%, rgba(5, 5, 10, 0.72) 45%, rgba(5, 5, 10, 0.88) 100%),
     radial-gradient(ellipse 70% 55% at 18% 40%, rgba(0, 0, 0, 0.15), transparent 60%),
-    url("/auth-bg-racalvin.jpg");
+    url("https://id.grudge-studio.com/auth-bg-racalvin.jpg");
   background-size: cover, cover, cover;
   background-position: center, center, left center;
   background-repeat: no-repeat;
@@ -498,7 +498,7 @@ body {
 <main class="card" role="main" aria-label="Grudge Studio sign in">
   <header class="brand">
     <div class="logo" aria-hidden="true">
-      <img src="/grudge-id-logo.png" alt="" width="40" height="40" style="border-radius:50%;object-fit:cover" onerror="this.onerror=null;this.src='/brand/logo.png';if(!this.complete){this.style.display='none';this.nextElementSibling.style.display='block'}" />
+      <img src="https://id.grudge-studio.com/grudge-id-logo.png" alt="" width="40" height="40" style="border-radius:50%;object-fit:cover" onerror="this.onerror=null;this.src='https://id.grudge-studio.com/brand/logo.png';if(!this.complete){this.style.display='none';this.nextElementSibling.style.display='block'}" />
       <svg viewBox="0 0 32 32" fill="none" style="display:none"><path d="M16 2l11 5v8c0 7-4.7 12.4-11 15-6.3-2.6-11-8-11-15V7l11-5z" stroke="url(#g)" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 9.5l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5L11.5 23l1-5L8.8 14.7l5-.6L16 9.5z" fill="url(#g)"/><defs><linearGradient id="g" x1="5" y1="2" x2="27" y2="30"><stop stop-color="#e8c547"/><stop offset="1" stop-color="#8c7420"/></linearGradient></defs></svg>
     </div>
     <h1>Grudge Studio</h1>
@@ -509,6 +509,7 @@ body {
     <div class="context-banner" id="context-banner" hidden>
       Continuing to <strong id="context-app">your app</strong>
     </div>
+    <p class="choose-lead" id="scope-line" hidden></p>
     <p class="choose-lead" id="choose-lead">One account keeps your characters, friends and progress in every game.</p>
     <div class="ways" id="ways">
       <button class="way" id="btn-passkey" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4"/><path d="M2 20c0-3.3 2.7-6 6-6 1.2 0 2.3.3 3.2.9M17.5 12a3 3 0 1 0-2 0v7l1.5 1.5L18.5 19l-1-1 1-1-1-1z"/></svg><span>Use a passkey<small>Fingerprint, face or PIN</small></span></button>
@@ -547,7 +548,7 @@ body {
     <button class="btn btn-primary" id="em-submit" type="button"><span class="lead">Sign in</span></button>
     <div style="text-align:center;margin-top:14px">
       <button class="btn-link" id="em-toggle" type="button">Create an account</button>
-      <button class="btn-link back-link" id="em-back" type="button">← Back</button>
+      <button class="btn-link back-link" id="em-back" type="button">Back</button>
     </div>
   </section>
 
@@ -558,7 +559,7 @@ body {
     <button class="btn btn-primary" id="sp-open" type="button"><span class="lead">Copy code and open Spawn</span></button>
     <div class="view-sub" id="sp-state" role="status" style="margin-top:14px">Getting your code…</div>
     <div class="hint">Only send a code you asked for yourself, on this page. Anyone you send it for would be logged in as you.</div>
-    <button class="btn-link back-link" id="sp-back" type="button">← Back</button>
+    <button class="btn-link back-link" id="sp-back" type="button">Back</button>
   </section>
 
   <section class="view" id="view-returning">
@@ -604,7 +605,7 @@ body {
       <div id="acct-connections"></div>
     </div>
     <button class="btn btn-ghost" id="acct-signout" type="button">Sign out</button>
-    <button class="btn-link back-link" id="acct-back" type="button">← Sign in page</button>
+    <button class="btn-link back-link" id="acct-back" type="button">Sign in page</button>
   </section>
 
   <section class="view" id="view-loading">
@@ -738,18 +739,21 @@ const queryReturnRaw =
   qs.get("returnUrl") ||
   "";
 let returnTo = isAllowedReturnUrl(queryReturnRaw, { allowRelative: true });
-// Recover return if OAuth hop dropped query (sessionStorage set in startOAuth)
-if (!returnTo) {
-  try {
-    const stashed = sessionStorage.getItem("grudge_auth_return");
-    const safeStash = isAllowedReturnUrl(stashed || "", { allowRelative: true });
-    if (safeStash) returnTo = safeStash;
-    else sessionStorage.removeItem("grudge_auth_return");
-  } catch (_) {}
-}
-if (returnTo) {
-  try { sessionStorage.setItem("grudge_auth_return", returnTo); } catch (_) {}
-}
+// A provider can drop the way back. startOAuth leaves it here: good once, for a quarter of an hour.
+try {
+  const left = JSON.parse(sessionStorage.getItem("grudge_auth_return") || "null");
+  sessionStorage.removeItem("grudge_auth_return");
+  if (!returnTo && left && Date.now() - left.at < 9e5) returnTo = isAllowedReturnUrl(left.to, { allowRelative: true });
+} catch (_) {}
+/* What an app asked to see. With scopes it gets a short read-only pass for just that, never the login. */
+const SCOPE_WORDS = { profile: "your name and picture", spawn: "your Spawn name", characters: "your heroes", equipment: "your heroes' gear", bag: "your bag" };
+const askedScopes = (qs.get("scope") || "").split(/[\s,+]+/);
+const wantedScopes = Object.keys(SCOPE_WORDS).filter((x) => askedScopes.includes(x));
+// A scope we do not know gets the smallest pass, never the whole login.
+if (!wantedScopes.length && askedScopes.some(Boolean)) wantedScopes.push("profile");
+const appState = qs.get("state") || "";
+/** False when this browser has no Grudge login, so there is nothing to wait for. */
+const maySignedIn = /*__GRUDGE_HAS_SESSION__*/true || CONFIG.apiBase !== location.origin;
 const appKey = (qs.get("app") || "").toLowerCase();
 const isAccountMode = location.pathname === "/account" || qs.get("view") === "account";
 let openerOrigin = toAllowedOrigin(qs.get("origin") || qs.get("audience") || "");
@@ -775,6 +779,9 @@ function show(name){ views.forEach(v => $("view-"+v).classList.toggle("active", 
 const APP_LABELS = {
   nexus: "Nexus Hub",
   warlords: "Grudge Warlords",
+  genesis: "Warlord Genesis",
+  warlord: "Warlord Genesis",
+  arcade: "Grudge Arcade",
   wcs: "Warlord Crafting Suite",
   crafting: "Warlord Crafting Suite",
   dash: "Dashboard",
@@ -812,11 +819,13 @@ const HOST_LABELS = {
   "grudachain.grudge-studio.com": "Nexus Hub",
   "grudgewarlords.com": "Grudge Warlords",
   "www.grudgewarlords.com": "Grudge Warlords",
+  "warlord-genesis.vercel.app": "Warlord Genesis",
+  "warstrat.grudge-studio.com": "Warlord Genesis",
   "client.grudge-studio.com": "Grudge Portal",
   "wcs.grudge-studio.com": "Warlord Crafting Suite",
   "grudge-crafting.puter.site": "Warlord Crafting Suite",
-  "spawn.puter.site": "Grudge Studio Arcade",
-  "games.grudge-studio.com": "Grudge Studio Arcade",
+  "spawn.puter.site": "Grudge Arcade",
+  "games.grudge-studio.com": "Grudge Arcade",
   "spawn.grudge-studio.com": "Spawn Agent Worker",
   "dash.grudge-studio.com": "Dashboard",
   "game.grudge-studio.com": "Grudge Tactics",
@@ -869,9 +878,18 @@ function resolveAppLabel(){
   }
   return null;
 }
+function inWords(list){ return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
 
 function applyContextBanner(){
   const label = resolveAppLabel();
+  if (wantedScopes.length && (returnTo || isPopup)) {
+    $("scope-line").textContent = (label || "This app") + " will see " + inWords(wantedScopes.map((x) => SCOPE_WORDS[x])) + ". It can't change anything.";
+    $("scope-line").hidden = false;
+  }
+  if (queryReturnRaw && !returnTo && !isAccountMode) {
+    $("scope-line").textContent = "The site that sent you here isn't one of ours, so we can't send you back to it. You can still sign in.";
+    $("scope-line").hidden = false;
+  }
   if (!label) return;
   const banner = $("context-banner");
   const lead = $("choose-lead");
@@ -977,6 +995,7 @@ function buildHandoffUrl(returnUrl, launchToken, sessionToken, user){
     if (gid) { u.searchParams.set("grudge_id", gid); u.searchParams.set("grudgeId", gid); }
     if (uname) { u.searchParams.set("username", uname); u.searchParams.set("grudge_username", uname); }
     const hp = new URLSearchParams(u.hash.startsWith("#") ? u.hash.slice(1) : (u.hash || ""));
+    if (appState) u.searchParams.set("state", appState);
     if (sessionToken) hp.set("sso_token", sessionToken);
     if (launchToken) hp.set("grudge_token", launchToken);
     if (gid) hp.set("grudge_id", gid);
@@ -1014,7 +1033,28 @@ async function resolveSessionToken(user){
   }
   return lastSessionToken || "";
 }
+/** The app named scopes: give it a pass for those, in the part of the address that is never sent to a server. */
+async function handoffPass(user){
+  const label = resolveAppLabel();
+  const audience = isPopup ? toAllowedOrigin(openerOrigin || "") : "";
+  if (!audience && !returnTo) return renderDone(user, false, label);
+  await resolveSessionToken(user);
+  const name = String(qs.get("client") || "").trim().toLowerCase();
+  const game = /^@?[a-z0-9][a-z0-9._/-]{0,79}$/.test(name) ? name : new URL(audience || returnTo).hostname;
+  const r = await api("/api/passport/pass", { method:"POST", body: JSON.stringify({ game, scopes: wantedScopes }) });
+  if (audience) {
+    window.opener.postMessage({ type:"grudge-auth:pass", source:"grudge-id", pass: r.pass, scopes: r.scopes, expiresIn: r.expiresIn, state: appState || undefined }, audience);
+    return renderDone(user, true, label);
+  }
+  const u = new URL(returnTo, location.origin), h = new URLSearchParams(u.hash.slice(1));
+  h.set("grudge_pass", r.pass); h.set("grudge_scope", r.scopes.join(" ")); h.set("expires_in", String(r.expiresIn));
+  if (appState) h.set("state", appState);
+  u.hash = h.toString();
+  showReturning(label || "your app");
+  (window.top || window).location.replace(u.toString());
+}
 async function handoff(user){
+  if (wantedScopes.length && (returnTo || isPopup)) return handoffPass(user);
   const destLabel = resolveAppLabel();
   // Capture tokens from SSO/login JSON before they are lost
   if (user && (user.token || user.sessionToken)) {
@@ -1069,12 +1109,10 @@ async function handoff(user){
           return;
         }
         dest = buildHandoffUrl(returnTo, launchToken, sessionToken, user);
-        await new Promise((r) => setTimeout(r, destLabel ? 450 : 0));
       } else if (sessionToken) {
         dest = buildHandoffUrl(returnTo, "", sessionToken, user);
       }
     }
-    try { sessionStorage.removeItem("grudge_auth_return"); } catch (_) {}
     try {
       (window.top || window).location.replace(dest);
     } catch (e) {
@@ -1201,14 +1239,16 @@ function refreshPuterButton(){
 /** itch.io always comes back to id.grudge-studio.com, so it has to start there too, whichever of our sites shows this page. */
 function oauthBase(provider){ return provider === "itch" && !isLocalHost(location.hostname) ? "https://id.grudge-studio.com" : CONFIG.apiBase; }
 function startOAuth(provider){
-  // Fleet return: prefer app redirect_uri, then popup self handoff, then current origin
   let redirect;
-  if (returnTo) redirect = returnTo;
-  else if (isPopup) redirect = selfUrl({ handoff:"1", origin: openerOrigin || "" });
+  const asked = { app: qs.get("app"), scope: wantedScopes.join(" "), client: qs.get("client"), state: appState };
+  // The server sends people straight to the app with the login itself. An app that named scopes must come through this page.
+  if (isPopup) redirect = selfUrl({ handoff:"1", origin: openerOrigin || "", ...asked });
+  else if (returnTo && (wantedScopes.length || appState)) redirect = selfUrl({ handoff:"1", redirect_uri: returnTo, ...asked });
+  else if (returnTo) redirect = returnTo;
   else redirect = selfUrl({ signedin:"1" });
   // Persist return across OAuth hops (state can be dropped by some providers)
   try {
-    if (returnTo) sessionStorage.setItem("grudge_auth_return", returnTo);
+    if (returnTo) sessionStorage.setItem("grudge_auth_return", JSON.stringify({ to: returnTo, at: Date.now() }));
   } catch (_) {}
   // Discord start accepts return|redirect|redirect_uri — dual-write all aliases
   const q =
@@ -1803,6 +1843,7 @@ async function renderAccount(me){
       phone: me.phone,
     });
   }
+  $("acct-back").hidden = true; // the sign-in page is this page once you're signed in
   show("account");
 }
 
@@ -1819,8 +1860,7 @@ $("acct-copy").addEventListener("click", async () => {
 $("acct-signout").addEventListener("click", async () => {
   await signOutAll();
   toast("Signed out.", "success");
-  if (isAccountMode) { show("choose"); applyContextBanner(); }
-  else location.href = "/api/auth/page";
+  location.href = "/login";
 });
 $("acct-back").addEventListener("click", () => { location.href = "/login"; });
 if ($("done-account")) $("done-account").addEventListener("click", () => { location.href = "/account"; });
@@ -1856,35 +1896,54 @@ function showLinkResult(){
     if (say) setTimeout(() => toast(...say(name)), 400);
   }
 }
-async function boot(){
-  show("loading");
-  showLinkResult();
-  try {
-    const me = await api("/api/auth/me"); const user = normalizeMe(me);
-    if (isAccountMode) return renderAccount(me);
-    if (isHandoffReturn) return handoff(user);
-    if (returnTo || isPopup) return handoff(user);
-    if (user.needsProfile) return openProfileStep(user, me.email || "");
-    return renderDone(user, false, resolveAppLabel());
-  } catch {
-    if (urlLaunchToken){
-      try {
-        await api("/api/auth/session/exchange", { method:"POST", body: JSON.stringify({ token: urlLaunchToken }) });
-        const me = await api("/api/auth/me"); const user = normalizeMe(me);
-        if (isAccountMode) return renderAccount(me);
-        if (isHandoffReturn) return handoff(user);
-        if (returnTo || isPopup) return handoff(user);
-        return renderDone(user, false, resolveAppLabel());
-      } catch {}
-    }
-    if (isAccountMode) {
-      const sub = $("brand-sub");
-      if (sub) sub.textContent = "Sign in to view your account";
-      $("choose-lead").textContent = "Sign in to manage your Grudge Studio profile and connections.";
-    }
-    show("choose");
-    refreshPuterButton();
+/** Signed in: back to the app, or to the account when nobody is waiting. */
+function signedIn(me){
+  const user = normalizeMe(me);
+  if (returnTo || isPopup) return handoff(user);
+  if (!isAccountMode && user.needsProfile && !hasAccountUsername(user)) return openProfileStep(user, me.email || "");
+  document.title = "Your account · Grudge Studio";
+  $("brand-sub").textContent = "Account settings";
+  return renderAccount(me);
+}
+function showWays(){
+  if (isAccountMode) {
+    $("brand-sub").textContent = "Sign in to view your account";
+    $("choose-lead").textContent = "Sign in to manage your Grudge Studio profile and connections.";
   }
+  show("choose");
+  refreshPuterButton();
+  // ?via=spawn or ?via=discord starts that way at once
+  const via = { spawn: "btn-spawn", discord: "btn-discord" }[qs.get("via") || ""];
+  if (via) providersReady.then(() => { if (!$(via).hidden) $(via).click(); });
+}
+addEventListener("puter-ready", refreshPuterButton);
+async function boot(){
+  showLinkResult();
+  // A provider's way back carries the login in the address. It has done its work, so it doesn't stay there.
+  if (["sso_token", "token", "grudge_token"].some((k) => qs.has(k))) {
+    const clean = new URLSearchParams(location.search);
+    for (const k of ["sso_token", "token", "grudge_token", "grudge_id", "grudgeId", "username", "grudge_username"]) clean.delete(k);
+    history.replaceState(null, "", location.pathname + (clean.toString() ? "?" + clean : ""));
+  }
+  if (location.pathname === "/logout") {
+    show("loading");
+    await signOutAll();
+    if (returnTo) return location.replace(returnTo);
+    history.replaceState(null, "", "/login");
+    toast("You're signed out.", "success");
+    return showWays();
+  }
+  if (qs.get("prompt") === "login" || (!maySignedIn && !urlLaunchToken)) return showWays();
+  show("loading");
+  let me = null;
+  try { me = await api("/api/auth/me"); } catch {
+    if (urlLaunchToken) try {
+      await api("/api/auth/session/exchange", { method:"POST", body: JSON.stringify({ token: urlLaunchToken }) });
+      me = await api("/api/auth/me");
+    } catch {}
+  }
+  if (!me) return showWays();
+  try { await signedIn(me); } catch (e) { toast((e && e.message) || "Could not finish signing in.", "error"); showWays(); }
 }
 boot();
 })();
