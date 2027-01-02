@@ -38,7 +38,7 @@ export function WarlordsShell({
         className="sticky top-0 z-50 border-b border-white/[.06]"
         style={{ background: 'rgba(5,6,12,.92)', backdropFilter: 'blur(16px)' }}
       >
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+        <div className="max-w-6xl min-[1700px]:max-w-[1560px] mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <Link asChild href="/">
             <a className="flex items-center gap-2.5 no-underline group">
               <img
@@ -68,7 +68,7 @@ export function WarlordsShell({
             </a>
           </Link>
 
-          <nav className="hidden 2xl:flex items-center gap-1">
+          <nav className="hidden min-[1700px]:flex items-center gap-1">
             {WARLORDS_NAV.map((item) => {
               const active =
                 item.href === '/'
@@ -145,7 +145,7 @@ export function WarlordsShell({
         </div>
 
         {/* Mobile nav */}
-        <div className="2xl:hidden flex gap-1 px-3 pb-2 overflow-x-auto">
+        <div className="min-[1700px]:hidden flex gap-1 px-3 pb-2 overflow-x-auto">
           {WARLORDS_NAV.map((item) => (
             <Link asChild key={item.id} href={item.href}>
               <a

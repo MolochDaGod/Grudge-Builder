@@ -120,8 +120,8 @@ export default function GrudgeAI() {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 shadow-lg shadow-amber-500/30 flex items-center justify-center text-white text-2xl hover:scale-110 transition-transform cursor-pointer"
-        title="Grudge AI (Ctrl+Shift+G)"
+        className="fixed bottom-6 right-6 min-[761px]:right-16 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 shadow-lg shadow-amber-500/30 flex items-center justify-center text-white text-2xl hover:scale-110 transition-transform cursor-pointer"
+        title="Grudge AI (Ctrl+Shift+G)" aria-label="Open Grudge AI"
       >
         ⚡
       </button>
@@ -131,7 +131,7 @@ export default function GrudgeAI() {
   // ── Expanded panel ────────────────────────────────────────────────
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 w-[420px] h-[600px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl shadow-black/50 flex flex-col overflow-hidden">
+    <div className="fixed bottom-6 right-3 min-[761px]:right-16 z-50 w-[420px] max-w-[calc(100vw-1.5rem)] h-[600px] max-h-[calc(100vh-3rem)] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl shadow-black/50 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-slate-800/80 border-b border-slate-700">
         <div className="flex items-center gap-2">
