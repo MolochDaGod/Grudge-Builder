@@ -49,11 +49,15 @@
 
 body {
   @apply bg-background text-foreground font-sans antialiased;
-  /* friends-widget.js sets this to its own width, and to 0 on phones */
-  padding-right: var(--grudge-friends-dock-w, 0px);
   background-image: 
     radial-gradient(circle at 20% -10%, hsla(150, 70%, 50%, 0.05), transparent 40%),
     radial-gradient(circle at 90% 0%, hsla(260, 70%, 60%, 0.05), transparent 40%);
+}
+
+/* Room for the closed Friends bar (friends-widget.js). Phones get a small tab instead.
+   Fixed on purpose: games size their canvas once, so this must not change when the panel opens. */
+@media (min-width: 761px) {
+  body { padding-right: 44px; }
 }
 
 h1, h2, h3, h4, h5, h6 {
