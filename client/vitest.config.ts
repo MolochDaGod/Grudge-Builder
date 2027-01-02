@@ -1,11 +1,13 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { readFileSync } from "node:fs";
 
 const __dir = import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname);
 
 export default defineConfig({
-  plugins: [react()],
+  // The id gateway imports the sign-in page as text, the way Wrangler does
+  plugins: [react(), { name: "html-text", enforce: "pre", load: (id: string) => (id.endsWith("auth-page.html") ? `export default ${JSON.stringify(readFileSync(id, "utf8"))}` : undefined) }],
   resolve: {
     alias: {
       "@": path.resolve(__dir, "src"),
