@@ -185,7 +185,11 @@ const PAGE_PATHS = new Set(["/", "/login", "/auth", "/api/auth", "/api/auth/page
 const ALIASES = { "/signin": "/login", "/sign-in": "/login", "/signup": "/login", "/sign-up": "/login", "/register": "/login", "/profile": "/account", "/settings": "/account", "/signout": "/logout", "/sign-out": "/logout" };
 const plainPath = (pathname) => pathname.replace(/\/+$/, "") || "/";
 
-const sessionOf = (request) => /(?:^|;\s*)grudge_auth_token=([^;]+)/.exec(request.headers.get("Cookie") || "")?.[1] || "";
+/** The login cookie as the browser sent it. A damaged one counts as not signed in. */
+const sessionOf = (request) => {
+  const raw = /(?:^|;\s*)grudge_auth_token=([^;]+)/.exec(request.headers.get("Cookie") || "")?.[1] || "";
+  try { decodeURIComponent(raw); return raw; } catch { return ""; }
+};
 const SCOPES = ["profile", "spawn", "characters", "equipment", "bag"];
 /** What was asked for. Words we don't know never turn into the whole login: they get the smallest pass. */
 export const scopesIn = (raw) => {

@@ -140,6 +140,13 @@ describe("someone already signed in", () => {
     expect(JSON.parse(asked[0].init.body)).toEqual({ game: "@racalvin/mass-producer", scopes: ["profile", "characters"] });
   });
 
+  it("a damaged login cookie shows the page instead of an error", async () => {
+    const asked = server(() => Response.json({}));
+    const res = await visit(loginTo(back), { cookie: "grudge_auth_token=%" });
+    expect(res.status).toBe(200);
+    expect(asked.length).toBe(0);
+  });
+
   it("a scope we don't know gets the smallest pass, never the login", async () => {
     const asked = server(() => Response.json({ pass: "p", scopes: ["profile"], expiresIn: 900 }));
     const res = await visit(loginTo(back, "&scope=profil"));
